@@ -47,7 +47,7 @@ jobs:
             -DREXGLUE_ENABLE_LTO=ON `
             -DSIMPSONS_X86_MARCH=penryn `
             "-DCMAKE_C_FLAGS=-march=penryn" `
-            "-DCMAKE_CXX_FLAGS=-march=penryn -DTRACY_TIMER_QPC"
+            "-DCMAKE_CXX_FLAGS=-march=penryn -DTRACY_TIMER_FALLBACK"
 
       - name: Compile game and runtime
         working-directory: simpsons
