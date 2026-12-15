@@ -8,6 +8,7 @@ on:
     paths:
       - 'ps4/toolchain/**'
       - 'tools/rexglue-sdk/src/core/**'
+      - 'tools/rexglue-sdk/src/kernel/xam/xam_net.cpp'
       - 'tools/rexglue-sdk/src/core/threading_posix.cpp'
       - 'tools/rexglue-sdk/src/input/**'
       - 'tools/rexglue-sdk/src/audio/**'
@@ -78,7 +79,7 @@ jobs:
           LLVM_RANLIB="$(command -v llvm-ranlib-22)"
           test -x "$LLVM_AR"
           test -x "$LLVM_RANLIB"
-          FLAGS="--target=x86_64-pc-freebsd12-elf -march=btver2 -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ -isysroot $OO_SDK -isystem $PS4_FIXINC -isystem $OO_SDK/include"
+          FLAGS="--target=x86_64-pc-freebsd12-elf -march=btver2 -fshort-wchar -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ -isysroot $OO_SDK -isystem $PS4_FIXINC -isystem $OO_SDK/include"
           cmake -S "$RUNNER_TEMP/llvm-project/runtimes" -B "$RUNNER_TEMP/build-libcxx" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_SYSTEM_NAME=FreeBSD \
@@ -124,8 +125,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
-          clang++-22 --target=x86_64-pc-freebsd12-elf -march=btver2 -std=c++23 -fPIC -funwind-tables \
-            -D__PS4__ -DPS4 -D__ORBIS__ -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ \
+          clang++-22 --target=x86_64-pc-freebsd12-elf -march=btver2 -fshort-wchar -std=c++23 -fPIC -funwind-tables \
+            -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ \
             -isysroot "$OO_SDK" -nostdinc++ \
             -isystem "$PS4_LIBCXX/include/c++/v1" -isystem "$PS4_FIXINC" -isystem "$OO_SDK/include" \
             -c ps4/probe/cxx23.cpp -o "$RUNNER_TEMP/out/cxx23.o"
