@@ -10,6 +10,7 @@ on:
       - 'tools/rexglue-sdk/src/core/threading_posix.cpp'
       - 'tools/rexglue-sdk/src/input/**'
       - 'tools/rexglue-sdk/src/audio/**'
+      - 'tools/rexglue-sdk/src/ui/CMakeLists.txt'
       - 'tools/rexglue-sdk/CMakeLists.txt'
       - 'tools/rexglue-sdk/include/rex/**'
       - 'ps4/probe/cxx23.cpp'
