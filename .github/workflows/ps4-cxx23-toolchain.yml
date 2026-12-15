@@ -23,7 +23,10 @@ jobs:
       - name: Install host build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld llvm-18 llvm-18-tools cmake ninja-build git curl xz-utils patch
+          sudo apt-get install -y cmake ninja-build git curl xz-utils patch lsb-release
+          curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          sudo bash "$RUNNER_TEMP/llvm.sh" 22
+          sudo apt-get install -y clang-22 lld-22 llvm-22 llvm-22-tools
 
       - name: Download OpenOrbis SDK
         shell: bash
@@ -53,8 +56,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          LLVM_AR="$(command -v llvm-ar-18)"
-          LLVM_RANLIB="$(command -v llvm-ranlib-18)"
+          LLVM_AR="$(command -v llvm-ar-22)"
+          LLVM_RANLIB="$(command -v llvm-ranlib-22)"
           test -x "$LLVM_AR"
           test -x "$LLVM_RANLIB"
           FLAGS="--target=x86_64-pc-freebsd12-elf -march=btver2 -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D_BSD_SOURCE=1 -U__FreeBSD__ -isysroot $OO_SDK -isystem $PS4_FIXINC -isystem $OO_SDK/include"
@@ -62,8 +65,8 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_SYSTEM_NAME=FreeBSD \
             -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
-            -DCMAKE_C_COMPILER=clang \
-            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_C_COMPILER=clang-22 \
+            -DCMAKE_CXX_COMPILER=clang++-22 \
             -DCMAKE_AR="$LLVM_AR" \
             -DCMAKE_RANLIB="$LLVM_RANLIB" \
             -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
@@ -99,12 +102,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
-          clang++ --target=x86_64-pc-freebsd12-elf -march=btver2 -std=c++23 -fPIC -funwind-tables \
+          clang++-22 --target=x86_64-pc-freebsd12-elf -march=btver2 -std=c++23 -fPIC -funwind-tables \
             -D__PS4__ -DPS4 -D__ORBIS__ -U__FreeBSD__ \
             -isysroot "$OO_SDK" -nostdinc++ \
             -isystem "$PS4_LIBCXX/include/c++/v1" -isystem "$PS4_FIXINC" -isystem "$OO_SDK/include" \
             -c ps4/probe/cxx23.cpp -o "$RUNNER_TEMP/out/cxx23.o"
-          ld.lld -m elf_x86_64 -pie --script "$OO_SDK/link.x" --eh-frame-hdr \
+          ld.lld-22 -m elf_x86_64 -pie --script "$OO_SDK/link.x" --eh-frame-hdr \
             -L"$OO_SDK/lib" "$RUNNER_TEMP/out/cxx23.o" -lc -lkernel \
             "$PS4_LIBCXX/lib/libc++.a" "$OO_SDK/lib/libunwind.a" "$OO_SDK/lib/crt1.o" \
             -o "$RUNNER_TEMP/out/cxx23.elf"
