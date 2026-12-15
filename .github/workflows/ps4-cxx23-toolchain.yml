@@ -130,7 +130,7 @@ jobs:
             -DREXGLUE_PLATFORM_ORBIS=ON \
             -DREXGLUE_ENABLE_TRACY=OFF \
             -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
-            -DREXGLUE_ENABLE_TESTS=OFF
+            -DREXGLUE_ENABLE_TESTS=OFF \
             -DREXGLUE_BUILD_CORE_ONLY=ON
       - name: Build ReXGlue core object target
         shell: bash
