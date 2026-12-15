@@ -51,10 +51,18 @@ std::filesystem::path to_path(const std::u16string_view source) {
 namespace filesystem {
 
 std::filesystem::path GetExecutablePath() {
+#if REX_PLATFORM_ORBIS
+  // Orbis does not expose Linux /proc/self/exe. Homebrew titles are mounted at /app0.
+  return std::filesystem::path("/app0/eboot.bin");
+#else
   char buff[FILENAME_MAX] = "";
-  readlink("/proc/self/exe", buff, FILENAME_MAX);
-  std::string s(buff);
-  return s;
+  const ssize_t length = readlink("/proc/self/exe", buff, FILENAME_MAX - 1);
+  if (length <= 0) {
+    return {};
+  }
+  buff[length] = '\0';
+  return std::filesystem::path(buff);
+#endif
 }
 
 std::filesystem::path GetExecutableFolder() {
@@ -67,6 +75,10 @@ std::filesystem::path GetExecutableFolder() {
 }
 
 std::filesystem::path GetUserFolder() {
+#if REX_PLATFORM_ORBIS
+  // PS4 homebrew writable title data is stored under /data.
+  return std::filesystem::path("/data");
+#else
   // get preferred data home
   char* home = std::getenv("XDG_DATA_HOME");
   if (home) {
@@ -87,6 +99,7 @@ std::filesystem::path GetUserFolder() {
   }
 
   return std::filesystem::path(home) / ".local" / "share";
+#endif
 }
 
 std::filesystem::path GetLegacyUserFolder() {
