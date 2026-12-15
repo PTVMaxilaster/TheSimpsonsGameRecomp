@@ -50,9 +50,7 @@
 
 --- a/libcxxabi/src/cxa_thread_atexit.cpp
 +++ b/libcxxabi/src/cxa_thread_atexit.cpp
-@@ -117,7 +117,8 @@ namespace __cxxabiv1 {
-   }
- } // extern "C"
--#endif // defined(__linux__) || defined(__Fuchsia__)
-+#endif // defined(__linux__) || defined(__Fuchsia__) || defined(__ORBIS__)
- } // namespace __cxxabiv1
+@@ -109,2 +109,2 @@
+-#if defined(__linux__) || defined(__Fuchsia__)
++#if defined(__linux__) || defined(__Fuchsia__) || defined(__ORBIS__)
+ extern "C" {
