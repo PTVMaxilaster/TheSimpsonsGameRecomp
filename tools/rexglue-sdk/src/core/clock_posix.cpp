@@ -14,11 +14,18 @@ static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC || REX_PLATFORM_ORBIS, "Thi
 
 #include <sys/time.h>
 
+#if REX_PLATFORM_ORBIS
+// FreeBSD-derived Orbis exposes CLOCK_MONOTONIC, not Linux REX_HOST_MONOTONIC_CLOCK.
+#define REX_HOST_MONOTONIC_CLOCK CLOCK_MONOTONIC
+#else
+#define REX_HOST_MONOTONIC_CLOCK REX_HOST_MONOTONIC_CLOCK
+#endif
+
 namespace rex::chrono {
 
 uint64_t Clock::host_tick_frequency_platform() {
   timespec res;
-  int error = clock_getres(CLOCK_MONOTONIC_RAW, &res);
+  int error = clock_getres(REX_HOST_MONOTONIC_CLOCK, &res);
   assert_zero(error);
   assert_zero(res.tv_sec);  // Sub second resolution is required.
 
@@ -28,7 +35,7 @@ uint64_t Clock::host_tick_frequency_platform() {
 
 uint64_t Clock::host_tick_count_platform() {
   timespec tp;
-  int error = clock_gettime(CLOCK_MONOTONIC_RAW, &tp);
+  int error = clock_gettime(REX_HOST_MONOTONIC_CLOCK, &tp);
   assert_zero(error);
 
   return tp.tv_nsec + tp.tv_sec * 1000000000ull;
