@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   configure-simpsons-orbis:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'ps4-port')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/ps4-port') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'ps4-port')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -61,6 +61,15 @@ jobs:
         with:
           name: ps4-cxx23-runtime-smoke
           run-id: 49595725235
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/runtime
+
+      - name: Download latest successful C++23 runtime artifact for push validation
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-cxx23-runtime-smoke
+          run-id: 49596481879
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ${{ runner.temp }}/runtime
 
