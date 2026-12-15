@@ -61,7 +61,7 @@ jobs:
       - name: Install host build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build git curl xz-utils patch lsb-release
+          sudo apt-get install -y cmake ninja-build git curl xz-utils patch lsb-release glslang-tools pkg-config python3-venv
           curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
           sudo bash "$RUNNER_TEMP/llvm.sh" 22
           sudo apt-get install -y clang-22 lld-22 llvm-22 llvm-22-tools
@@ -140,6 +140,40 @@ jobs:
           test -n "$CONFIG_SITE"
           install -D "$CONFIG_SITE" "$PS4_LIBCXX/include/c++/v1/__config_site"
           test -s "$PS4_LIBCXX/include/c++/v1/__config_site"
+
+      - name: Prepare ps4-kit sysroot and build static zlib plus Mesa RADV
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PSB="$RUNNER_TEMP/ps4kit-build"
+          export OPENORBIS="$OO_SDK"
+          export PS4_SYSROOT="$PSB/sysroot"
+          export PS4_MESA_BUILD="$PSB/build/mesa"
+          export CLANG_VER=22
+          export JOBS=2
+          mkdir -p "$PS4_SYSROOT/include/c++/v1" "$PS4_SYSROOT/lib"
+          cp -a "$PS4_LIBCXX/include/c++/v1/." "$PS4_SYSROOT/include/c++/v1/"
+          cp "$PS4_LIBCXX/lib/libc++.a" "$PS4_LIBCXX/lib/libc++abi.a" "$PS4_SYSROOT/lib/"
+          bash tools/ps4-kit/toolchain/prepare-sysroot.sh
+
+          git clone --depth 1 --branch v1.3.2 https://github.com/madler/zlib.git "$PSB/src/zlib"
+          ZLIB_FLAGS="--target=x86_64-pc-freebsd12-elf -march=btver2 -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D_GNU_SOURCE -U__FreeBSD__ -isysroot $OO_SDK -isystem $PS4_SYSROOT/libc-overlay -isystem $OO_SDK/include"
+          (
+            cd "$PSB/src/zlib"
+            CC=clang-22 AR=llvm-ar-22 RANLIB=llvm-ranlib-22 CFLAGS="$ZLIB_FLAGS" ./configure --static --prefix="$PS4_SYSROOT"
+            make -j2
+            make install
+          )
+          test -s "$PS4_SYSROOT/lib/libz.a"
+
+          echo "PSB=$PSB" >> "$GITHUB_ENV"
+          echo "PS4_SYSROOT=$PS4_SYSROOT" >> "$GITHUB_ENV"
+          echo "PS4_MESA_BUILD=$PS4_MESA_BUILD" >> "$GITHUB_ENV"
+          echo "PS4_MESA_SRC=$PSB/src/mesa" >> "$GITHUB_ENV"
+          echo "PS4_MESA_ZLIB_LIBRARY=$PS4_SYSROOT/lib/libz.a" >> "$GITHUB_ENV"
+          PSB="$PSB" OPENORBIS="$OO_SDK" PS4_SYSROOT="$PS4_SYSROOT" \
+            PS4_MESA_BUILD="$PS4_MESA_BUILD" CLANG_VER=22 JOBS=2 \
+            bash tools/ps4-kit/gpu/build-mesa.sh
 
       - name: Compile C++23 PS4 smoke executable
         shell: bash
