@@ -31,7 +31,7 @@ bool PS4AudioDriver::Initialize(size_t port_index) {
     std::lock_guard<std::mutex> lock(init_mutex);
     if (!initialized) {
       const int32_t result = sceAudioOutInit();
-      if (result != ORBIS_OK) {
+      if (result != ORBIS_OK && static_cast<uint32_t>(result) != ORBIS_AUDIO_OUT_ERROR_ALREADY_INIT) {
         REXAPU_ERROR("sceAudioOutInit failed: {:#x}", uint32_t(result));
         return false;
       }
@@ -125,6 +125,9 @@ void PS4AudioDriver::Shutdown() {
   }
 
   if (port_handle_ >= 0) {
+    const int32_t drain_result = sceAudioOutOutput(port_handle_, nullptr);
+    if (drain_result < 0)
+      REXAPU_WARN("sceAudioOutOutput drain failed: {:#x}", uint32_t(drain_result));
     const int32_t result = sceAudioOutClose(port_handle_);
     if (result < 0)
       REXAPU_WARN("sceAudioOutClose failed: {:#x}", uint32_t(result));
