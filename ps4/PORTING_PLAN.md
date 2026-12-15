@@ -76,3 +76,16 @@ The separate `skate3recomp.patch` changes seven Skate-3-specific files (`skate3_
 ## Current decision
 
 Do not apply either Skate 3 patch wholesale and do not add a workflow that merely emits a placeholder executable. The next safe implementation unit is a PS4 toolchain/dependency bootstrap plus the smallest PS4-specific ReXGlue changes, validated by a native "hello/boot" homebrew package before attempting the full game.
+
+
+## Native PS4 CI probe milestone (2026-12-15)
+
+Added an isolated first-stage probe on `ps4-port`:
+
+- `ps4/probe/main.c`: minimal native Orbis entry point calling `sceKernelUsleep`; it intentionally does not link ReXGlue or contain game code.
+- `.github/workflows/ps4-toolchain-probe.yml`: independent workflow using OpenOrbis toolchain-action v0.5.4 to compile, link and convert the probe into `eboot.bin`, then upload it as `ps4-native-eboot-probe`.
+- `ps4/probe/README.md`: documents the exact scope and limitations.
+
+The workflow was triggered by the branch commits, but both attempts failed at the GitHub Actions **Set up job** step before checkout or any build command ran. Therefore this is an infrastructure/runner-startup failure, not a compiler diagnostic; no `eboot.bin` artifact was produced and no PS4 build success is claimed. The workflow's link order was corrected in the second commit, but the runner still failed before executing it.
+
+Next: resolve the GitHub Actions runner startup/availability issue, then run the probe to completion. Only after a successful native `eboot.bin` build should we move to PKG packaging and the ReXGlue PS4 runtime port.
