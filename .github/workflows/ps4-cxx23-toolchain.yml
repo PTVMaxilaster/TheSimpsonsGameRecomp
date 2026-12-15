@@ -1,5 +1,5 @@
 name: PS4 C++23 toolchain bootstrap
-# PS4 UI bring-up: compile failures in platform window sources must be revalidated on each fix.
+# PS4 UI bring-up: compile failures in platform window sources and title entry point must be revalidated on each fix.
 
 on:
   workflow_dispatch:
