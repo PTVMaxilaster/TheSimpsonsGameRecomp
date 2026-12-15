@@ -50,7 +50,10 @@
 
 --- a/libcxxabi/src/cxa_thread_atexit.cpp
 +++ b/libcxxabi/src/cxa_thread_atexit.cpp
-@@ -109,2 +109,2 @@
+@@ -109,5 +109,5 @@
 -#if defined(__linux__) || defined(__Fuchsia__)
 +#if defined(__linux__) || defined(__Fuchsia__) || defined(__ORBIS__)
  extern "C" {
+ 
+   _LIBCXXABI_FUNC_VIS int __cxa_thread_atexit(Dtor dtor, void* obj, void* dso_symbol) throw() {
+ #ifdef HAVE___CXA_THREAD_ATEXIT_IMPL
