@@ -35,7 +35,7 @@ static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC || REX_PLATFORM_ORBIS, "Thi
 #if REX_PLATFORM_ORBIS
 // Orbis exports these FreeBSD-derived thread functions from libkernel.
 extern "C" {
-int pthread_set_name_np(pthread_t, const char*);
+void pthread_set_name_np(pthread_t, const char*);
 int pthread_getname_np(pthread_t, char*, size_t);
 int pthread_getthreadid_np(void);
 int scePthreadGetaffinity(pthread_t, uint64_t*);
