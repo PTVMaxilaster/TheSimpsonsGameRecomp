@@ -137,6 +137,55 @@ jobs:
           print(f"Validated {len(game)} Simpsons compile commands: PS4 Jaguar btver2; no x86-64-v3.")
           PY
 
+      - name: Compile representative Simpsons game translation units for Orbis
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "${RUNNER_TEMP}/simpsons-orbis/compile_commands.json" <<'PY'
+          import concurrent.futures
+          import json
+          import shlex
+          import subprocess
+          import sys
+
+          database = json.load(open(sys.argv[1], encoding="utf-8"))
+          wanted = (
+              "/simpsons/src/main.cpp",
+              "/simpsons/src/audio.cpp",
+              "/simpsons/src/native_gpu_calls.cpp",
+              "/simpsons/src/game_thread.cpp",
+              "/simpsons/src/physics_step.cpp",
+          )
+          selected = []
+          for entry in database:
+              source = entry["file"].replace("\\\\", "/")
+              if any(source.endswith(suffix) for suffix in wanted):
+                  selected.append(entry)
+          missing = [suffix for suffix in wanted
+                     if not any(e["file"].replace("\\\\", "/").endswith(suffix)
+                                for e in selected)]
+          if missing:
+              raise SystemExit("Missing expected game compile commands: " + ", ".join(missing))
+          print(f"Compiling {len(selected)} real Simpsons game translation units for Orbis.")
+          def compile_one(entry):
+              command = entry.get("arguments") or shlex.split(entry["command"])
+              result = subprocess.run(command, cwd=entry["directory"],
+                                      text=True, stdout=subprocess.PIPE,
+                                      stderr=subprocess.STDOUT)
+              return entry["file"], result.returncode, result.stdout
+          with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+              results = list(pool.map(compile_one, selected))
+          failed = False
+          for source, code, output in results:
+              print(f"--- {source}: {'PASS' if code == 0 else 'FAIL'} ---")
+              if output:
+                  print(output)
+              failed |= code != 0
+          if failed:
+              raise SystemExit("One or more Simpsons translation units failed to compile.")
+          print("All representative Simpsons game translation units compiled successfully.")
+          PY
+
       - name: Upload PS4 game configure evidence
         uses: actions/upload-artifact@v4
         with:
