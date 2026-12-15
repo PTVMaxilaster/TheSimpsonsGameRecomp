@@ -81,6 +81,8 @@ if(ANDROID)
     enable_language(ASM)
     set_source_files_properties(fiber_posix.cpp PROPERTIES HEADER_FILE_ONLY TRUE)
     target_link_libraries(rexcore PRIVATE SDL3::SDL3 android log dl)
+elseif(REXGLUE_PLATFORM_ORBIS)
+    # Orbis libc and libkernel are supplied by the PS4 toolchain; do not link Linux-only rt/dl.
 elseif(UNIX)
     target_link_libraries(rexcore PRIVATE pthread rt dl)
 endif()
