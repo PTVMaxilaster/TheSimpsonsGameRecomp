@@ -33,8 +33,10 @@ set(CMAKE_CXX_FLAGS_INIT
 # FreeBSD host driver's default crti/crtbegin/crtend startup sequence or GCC
 # runtime libraries. Keep the final link entirely inside the PS4 sysroot.
 set(_ORBIS_LINK_FLAGS
-    "-fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,-pie -Wl,--script=${ORBIS_SDK_ROOT}/link.x -Wl,--eh-frame-hdr -L${ORBIS_SDK_ROOT}/lib -L${ORBIS_LIBCXX_ROOT}/lib")
-set(CMAKE_EXE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS}")
+    "-fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,--script=${ORBIS_SDK_ROOT}/link.x -Wl,--eh-frame-hdr -L${ORBIS_SDK_ROOT}/lib -L${ORBIS_LIBCXX_ROOT}/lib")
+# Only executable images are PIE. CMake links rexruntime as a shared object,
+# where -shared and -pie are mutually exclusive in lld.
+set(CMAKE_EXE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS} -Wl,-pie")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS}")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS}")
 
