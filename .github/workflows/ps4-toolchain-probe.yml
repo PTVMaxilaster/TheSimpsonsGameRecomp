@@ -36,12 +36,13 @@ jobs:
           echo "OpenOrbis toolchain root: $toolchain"
           echo "Toolchain bin contents:"
           find "$toolchain" -maxdepth 3 \( -name 'clang' -o -name 'clang-18' -o -name 'ld.lld' -o -name 'create-fself' \) -print
-          clang_path="$(find "$toolchain" -name clang -type f -print -quit)"
-          if [ -z "$clang_path" ]; then clang_path="$(find "$toolchain" -name clang-18 -type f -print -quit)"; fi
-          lld_path="$(find "$toolchain" -name ld.lld -type f -print -quit)"
+          clang_path="$(find "$toolchain" -name clang -print -quit)"
+          if [ -z "$clang_path" ]; then clang_path="$(find "$toolchain" -name clang-18 -print -quit)"; fi
+          lld_path="$(find "$toolchain" -name ld.lld -print -quit)"
           test -n "$clang_path"
           test -n "$lld_path"
-          chmod +x "$clang_path" "$lld_path"
+          test -x "$clang_path"
+          test -x "$lld_path"
           echo "OO_PS4_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
           echo "OO_CLANG=$clang_path" >> "$GITHUB_ENV"
           echo "OO_LLD=$lld_path" >> "$GITHUB_ENV"
