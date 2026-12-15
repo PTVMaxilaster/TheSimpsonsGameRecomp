@@ -166,3 +166,17 @@ Run #5 (`49567640622`, commit `fe3e5d3e2ed538cf5af1599fdd785994533bb71a`) succes
 Correction committed as `e4982284051abd7bc5a1acf84a4cec9e898e80d5`: export `OO_PS4_TOOLCHAIN` to the same discovered SDK root in the workflow environment. Run #6 is automatically triggered: https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49568229199.
 
 At this stage the C++23 object file is confirmed to compile, and the static runtime is confirmed to build. The final link and FSELF conversion still need successful completion before the native C++23 `eboot.bin` milestone can be marked complete.
+### ReXGlue platform build audit — next implementation boundaries
+
+Inspection of the current CMake graph confirms that Orbis support must be explicit and must not fall through the generic UNIX/Linux branches.
+
+- Root `tools/rexglue-sdk/CMakeLists.txt` currently labels every non-Apple UNIX target as Linux. Add an explicit Orbis branch before generic UNIX detection and define a distinct `REX_PLATFORM`/platform macro.
+- `src/core/CMakeLists.txt` selects POSIX sources for all UNIX targets and links `pthread rt dl`; these must be checked against OpenOrbis rather than assumed compatible.
+- `src/input/CMakeLists.txt` unconditionally selects SDL input except Windows XInput; PS4 needs an `scePad` implementation and conditional SDL exclusion.
+- `src/audio/CMakeLists.txt` compiles SDL audio and links SDL3 plus FFmpeg. A PS4 `sceAudioOut` backend and XMA/FFmpeg compatibility are required.
+- `src/ui/CMakeLists.txt` selects GTK3/X11 for the generic non-Windows/non-Android path. Orbis needs a platform surface/window/presenter path based on PS4 video output.
+- `src/system/CMakeLists.txt` builds `rexruntime` as `SHARED`; confirm OpenOrbis dynamic-library loading and required packaging before deciding whether PS4 should use a static/object runtime.
+- `simpsons/CMakeLists.txt` currently makes a generic executable outside Windows/Android and always adds modkit; a PS4 executable target and platform-specific packaging must be introduced without affecting Windows.
+- `simpsons/generated/rexglue.cmake` creates `simpsons_codegen` on every non-Android platform; this needs explicit Orbis consideration once a PS4 preset/toolchain exists.
+
+Implementation sequence: (1) finish and verify the standalone C++23 Orbis smoke eboot; (2) add isolated Orbis platform identity/toolchain/preset; (3) build the smallest compatible ReXGlue core subset to expose actual API gaps; (4) add native pad/audio/video backends; (5) integrate game and content packaging. No Windows/main build files are part of this work.
