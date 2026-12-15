@@ -13,6 +13,7 @@ class PS4InputDriver final : public InputDriver {
   ~PS4InputDriver() override;
 
   X_STATUS Setup() override;
+  std::vector<InputDevice> GetDevices() override;
   X_RESULT GetCapabilities(uint32_t user_index, uint32_t flags,
                            X_INPUT_CAPABILITIES* out_caps) override;
   X_RESULT GetState(uint32_t user_index, X_INPUT_STATE* out_state) override;
@@ -27,6 +28,7 @@ class PS4InputDriver final : public InputDriver {
   std::mutex lock_;
   int32_t handle_ = -1;
   uint32_t packet_number_ = 0;
+  X_INPUT_GAMEPAD last_state_{};
   uint16_t keystroke_buttons_ = 0;
 };
 
