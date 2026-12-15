@@ -21,8 +21,15 @@ function(simpsons_link_ps4_mesa target)
         endif()
     endif()
     if(NOT DEFINED PS4_MESA_SRC)
-        set(PS4_MESA_SRC "${CMAKE_BINARY_DIR}/ps4-kit-build/src/mesa" CACHE PATH
-            "PS4 Mesa source tree (Vulkan headers)")
+        if(DEFINED ENV{PS4_MESA_SRC})
+            set(PS4_MESA_SRC "$ENV{PS4_MESA_SRC}" CACHE PATH
+                "PS4 Mesa source tree (Vulkan headers)")
+        else()
+            get_filename_component(_ps4_mesa_src_default
+                "${PS4_MESA_BUILD}/../../src/mesa" ABSOLUTE)
+            set(PS4_MESA_SRC "${_ps4_mesa_src_default}" CACHE PATH
+                "PS4 Mesa source tree (Vulkan headers)")
+        endif()
     endif()
 
     set(_ps4_mesa_archives
