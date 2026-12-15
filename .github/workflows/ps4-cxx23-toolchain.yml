@@ -140,13 +140,13 @@ jobs:
             -DREXGLUE_ENABLE_TESTS=OFF \
             -DREXGLUE_BUILD_CORE_ONLY=ON \
             -DREXGLUE_BUILD_INPUT_ONLY=ON \
-            -DREXGLUE_BUILD_AUDIO_WORKER_ONLY=ON
-      - name: Build ReXGlue core, Orbis input and audio worker
-        # Compile-only gates for scePad and the SDL-independent audio worker; no hardware test is implied.
+            -DREXGLUE_BUILD_AUDIO_ORBIS_ONLY=ON
+      - name: Build ReXGlue core, Orbis input and native audio/XMA
+        # Compile-only gates for scePad and native sceAudioOut/XMA objects; no hardware test is implied.
         shell: bash
         run: |
           set -euo pipefail
-          cmake --build "$RUNNER_TEMP/rexglue-orbis" --target rexcore rexinput rexaudio_worker --parallel 2
+          cmake --build "$RUNNER_TEMP/rexglue-orbis" --target rexcore rexinput rexaudio_orbis --parallel 2
 
       - name: Upload C++23 runtime and native smoke eboot
         uses: actions/upload-artifact@v4
