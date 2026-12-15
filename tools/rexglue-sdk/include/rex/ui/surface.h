@@ -33,7 +33,7 @@ class Surface {
     kTypeIndex_XcbWindow,
     // Windows.
     kTypeIndex_Win32Hwnd,
-    // The PS4's single display, presented through Mesa's headless WSI.
+    // Reserved for a future native PS4 display presenter; headless Vulkan is not display output.
     kTypeIndex_PS4Display,
   };
   using TypeFlags = uint32_t;
