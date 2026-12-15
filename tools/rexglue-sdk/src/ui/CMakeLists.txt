@@ -77,7 +77,7 @@ if(ANDROID)
 elseif(WIN32)
     set(REXUI_PLATFORM_SOURCES
         surface_win.cpp
-        window_ps4.cpp
+        window_win.cpp
         windowed_app_context_win.cpp
     )
 elseif(REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis")
