@@ -74,3 +74,10 @@ The GitHub API lookup for `orbis-ports/orbsdk` returned 404, and the org's publi
 - Updated that header on `ps4-port` to accept `__ORBIS__`/`PS4` and use the default x86-64 calling convention. This fix is committed as `ce3bba2323a3b05fc58e4b2f64a5c5f783fcfc8a`; it still requires a fresh CI compile.
 - Compile/link validation and hardware presentation validation are still pending.
 - No UI, Vulkan swapchain, HDMI output, or full Simpsons target has been validated on hardware.
+
+## Audit update — PS4 title lifecycle and CI path filter
+
+- Added `tools/rexglue-sdk/thirdparty/renderdoc/**` to the PS4 C++23 workflow path filter so RenderDoc platform-header changes are eligible to trigger the UI compile workflow.
+- The GitHub connection committed this workflow change, but no Actions run is currently associated with that commit. The workflow metadata reports the workflow as active; the compile fix is therefore still unvalidated by a fresh CI run.
+- The PS4 windowed-app entry point now includes the OpenOrbis libkernel header and idles with `sceKernelUsleep` after orderly app/logging shutdown instead of returning from `main()`. The Orbis reference documents that returning from a title's `main()` is reported as CE-34878-0; this lifecycle correction is source-audited but not yet compiled or hardware-tested.
+- `VK_EXT_headless_surface` remains the intended surface creation API only because the PS4 Mesa Orbis WSI overrides headless presentation and forwards frames to VideoOut. A generic headless implementation would discard frames and is not sufficient.
