@@ -37,20 +37,30 @@ The reference patch is `OnlyMoisties/skate3-ps4:patches/rexglue-sdk.patch`. Its 
 
 Do not add a second direct `sceVideoOut` presenter to ReXGlue. The PS4 Mesa/RADV WSI owns scanout: ReXGlue should create `VK_EXT_headless_surface` and use its ordinary Vulkan swapchain; Mesa's `wsi_orbis` translates presentation into VideoOut flips. The PS4 display abstraction only represents the console's single display.
 
+## SDK/toolchain migration audit
+
+The archived `orbis-porting-kit` README says it has been superseded by `orbsdk`, a consolidated PS4 SDK/sysroot. However, the publicly accessible `orbis-ports/OpenGothic` branch named `orbsdk` is not sufficient evidence of a completed migration: its current `.github/workflows/ps4.yml` still invokes `orbis-ports/orbis-porting-kit/.github/actions/setup-orbis@v1` and pins OpenOrbis SDK `v0.5.4`. Do not infer the new SDK's build contract from the branch name alone.
+
+The GitHub API lookup for `orbis-ports/orbsdk` returned 404, and the org's public repository listing did not expose a repository by that name. Until an authoritative public repository/release and its exact setup interface are identified, retain the proven OpenOrbis 0.5.4 path for the current compile probes. Do not silently switch toolchains or mix sysroots.
+
 ## Porting constraints before implementation
 
 1. The Skate 3 patch is a reference, not a patch to apply wholesale. It includes unrelated engine, build, and game-specific changes.
 2. Compare every hunk against the current ReXGlue source before transplanting it; the patch was authored against a different source revision.
 3. Keep the Orbis UI branch separate from Windows and Android. Do not alter their source lists or dependencies.
 4. Keep GTK3, X11-XCB, and XI package discovery out of the Orbis configure path.
-5. Use the platform macro actually defined by the selected toolchain and this repository's CMake configuration; do not assume the reference's `PS4` test is interchangeable without verifying compile definitions.
+5. Use `__ORBIS__` for new platform-specific C/C++ code once the SDK contract is confirmed; verify CMake's platform variable separately.
 6. Require the Vulkan loader/Mesa stack and `VK_EXT_headless_surface` availability before enabling the Vulkan presenter. A header declaration alone does not prove the extension exists at runtime.
 7. Compile the UI target in CI, then separately test swapchain creation and visible HDMI output on the PS4. A successful compile/link is not a hardware presentation test.
 
 ## Validation status
 
+- Run `49589160094` completed successfully.
+- The workflow built static `libc++`/`libc++abi`, compiled and linked the C++23 smoke executable, and compiled and linked the OpenOrbis VideoOut ABI probe.
+- ReXGlue `rexcore`, `rexinput`, and `rexaudio_orbis` all compiled successfully in the same run.
+- Artifact: `ps4-cxx23-runtime-smoke`, artifact ID `16903177503`.
+- Warnings remain for unused parameters/captures and an ignored pragma; no build errors occurred.
 - The current Orbis UI guard is in place.
 - The Skate 3 reference patch has been audited for the specific UI/Vulkan files above.
 - No PS4 UI source files have been transplanted yet.
-- The active C++23 workflow run must complete its VideoOut ABI probe before that probe can be marked validated.
 - No UI, Vulkan swapchain, HDMI output, or full Simpsons target has been validated on hardware.
