@@ -1,14 +1,19 @@
 #include <algorithm>
-#include <cerrno>
-#include <cstring>
 
 #include <orbis/AudioOut.h>
 
 #include <rex/assert.h>
 #include <rex/audio/conversion.h>
 #include <rex/audio/flags.h>
+#include <rex/cvar.h>
 #include <rex/audio/ps4/ps4_audio_driver.h>
 #include <rex/logging.h>
+
+REXCVAR_DEFINE_BOOL(audio_mute, false, "Audio", "Mute audio output");
+REXCVAR_DEFINE_DOUBLE(audio_dialogue_level, 1.0, "Audio",
+                      "Level of the centre channel in the stereo downmix")
+    .range(0.5, 2.0)
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 
 namespace rex::audio::ps4 {
 
@@ -26,7 +31,7 @@ bool PS4AudioDriver::Initialize(size_t port_index) {
     std::lock_guard<std::mutex> lock(init_mutex);
     if (!initialized) {
       const int32_t result = sceAudioOutInit();
-      if (result < 0 && result != ORBIS_AUDIO_OUT_ERROR_ALREADY_INIT) {
+      if (result != ORBIS_OK) {
         REXAPU_ERROR("sceAudioOutInit failed: {:#x}", uint32_t(result));
         return false;
       }
