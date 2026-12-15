@@ -202,3 +202,10 @@ endif()
 if(REXGLUE_USE_D3D11)
     target_link_libraries(rexui PUBLIC d3d11 dxgi d3dcompiler dxguid)
 endif()
+# Compile-check the title entry point separately from rexui. It is added to
+# the final application by rexglue_configure_target(), but must not be part of
+# the reusable UI object library (which would introduce a duplicate main()).
+if(REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis")
+    add_library(rexui_ps4_entrypoint_check OBJECT windowed_app_main_ps4.cpp)
+    target_link_libraries(rexui_ps4_entrypoint_check PRIVATE rexcore rexui)
+endif()
