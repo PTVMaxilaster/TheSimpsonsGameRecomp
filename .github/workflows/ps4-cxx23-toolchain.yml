@@ -9,6 +9,7 @@ on:
       - 'tools/rexglue-sdk/CMakeLists.txt'
       - 'tools/rexglue-sdk/src/core/**'
       - 'tools/rexglue-sdk/src/core/threading_posix.cpp'
+      - 'tools/rexglue-sdk/src/input/**'
       - 'tools/rexglue-sdk/include/rex/**'
       - 'ps4/probe/cxx23.cpp'
       - '.github/workflows/ps4-cxx23-toolchain.yml'
@@ -136,12 +137,13 @@ jobs:
             -DREXGLUE_ENABLE_TRACY=OFF \
             -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
             -DREXGLUE_ENABLE_TESTS=OFF \
-            -DREXGLUE_BUILD_CORE_ONLY=ON
-      - name: Build ReXGlue core object target
+            -DREXGLUE_BUILD_CORE_ONLY=ON \\
+            -DREXGLUE_BUILD_INPUT_ONLY=ON
+      - name: Build ReXGlue core and Orbis input object targets
         shell: bash
         run: |
           set -euo pipefail
-          cmake --build "$RUNNER_TEMP/rexglue-orbis" --target rexcore --parallel 2
+          cmake --build "$RUNNER_TEMP/rexglue-orbis" --target rexcore rexinput --parallel 2
 
       - name: Upload C++23 runtime and native smoke eboot
         uses: actions/upload-artifact@v4
