@@ -159,3 +159,10 @@ Correction committed as `fe3e5d3e2ed538cf5af1599fdd785994533bb71a`: define `_GNU
 Run #5: https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49567640622. At the time of this update it has started but has not yet reached the compile step.
 
 The C++23 runtime is therefore **partially validated**: static libc++/libc++abi build succeeds for the Orbis target, but the C++23 smoke executable and its `eboot.bin` are not yet verified. No Simpsons game binary or PKG exists at this milestone.
+### C++23 smoke run #5 — result and correction
+
+Run #5 (`49567640622`, commit `fe3e5d3e2ed538cf5af1599fdd785994533bb71a`) successfully rebuilt and installed LLVM 22.1.8 static `libc++` and `libc++abi` for the Orbis target. The C++23 source compilation also succeeded. The step then failed when invoking OpenOrbis `create-fself`, which requires the environment variable `OO_PS4_TOOLCHAIN` to point at the toolchain root. The workflow had only exported the internal `OO_SDK` variable.
+
+Correction committed as `e4982284051abd7bc5a1acf84a4cec9e898e80d5`: export `OO_PS4_TOOLCHAIN` to the same discovered SDK root in the workflow environment. Run #6 is automatically triggered: https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49568229199.
+
+At this stage the C++23 object file is confirmed to compile, and the static runtime is confirmed to build. The final link and FSELF conversion still need successful completion before the native C++23 `eboot.bin` milestone can be marked complete.
