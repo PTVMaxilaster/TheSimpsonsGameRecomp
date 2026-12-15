@@ -117,6 +117,10 @@ std::unique_ptr<VulkanInstance> VulkanInstance::Create(const bool with_surface,
     requested_extensions.emplace("VK_KHR_win32_surface",
                                  &vulkan_instance->extensions_.ext_KHR_win32_surface);
 #endif
+#if REX_PLATFORM_ORBIS
+    requested_extensions.emplace("VK_EXT_headless_surface",
+                                 &vulkan_instance->extensions_.ext_EXT_headless_surface);
+#endif
   }
 
   std::vector<const char*> enabled_extensions;
@@ -402,6 +406,12 @@ std::unique_ptr<VulkanInstance> VulkanInstance::Create(const bool with_surface,
     REXLOG_ERROR("The Vulkan instance doesn't support surface types used by Xenia");
     return nullptr;
   }
+
+#if REX_PLATFORM_ORBIS
+  if (vulkan_instance->extensions_.ext_EXT_headless_surface) {
+#include <rex/ui/vulkan/functions/instance_ext_headless_surface.inc>
+  }
+#endif
 
   // Log instance properties.
 
