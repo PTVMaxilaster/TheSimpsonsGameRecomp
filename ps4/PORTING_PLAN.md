@@ -214,3 +214,10 @@ The new gate has not yet been validated. Its result will expose concrete compile
 Run #8 completed the OpenOrbis SDK bootstrap, LLVM 22/libc++ build, and C++23 native smoke compile/link. The ReXGlue configure then stopped in `src/ui/CMakeLists.txt` because the generic FreeBSD/POSIX UI branch requires desktop GTK3 (`gtk+-3.0`), which is not part of the Orbis SDK. This is an expected platform-selection gap, not a compiler or libc++ failure.
 
 Added the opt-in `REXGLUE_BUILD_CORE_ONLY` configure mode to the SDK root CMake file. It keeps the real `rexcore` target and vendored dependency setup, but skips filesystem/UI/input/audio/graphics/system/kernel/codegen/game modules for this first core gate. CI now passes `-DREXGLUE_BUILD_CORE_ONLY=ON`. This does not disable those components in normal builds; the default remains OFF. The next CI run will test whether the core itself configures and compiles for Orbis.
+
+
+### Orbis core platform macro discovery (2026-12-15)
+
+While the core-only CI gate is being prepared, source inspection found that `include/rex/platform.h` still rejected all operating systems other than Windows, macOS, Android, and GNU/Linux. The CMake platform option alone was therefore insufficient: compilation of the real core would stop at the central platform header. Added explicit `__ORBIS__` / `__PS4__` detection and a default-zero `REX_PLATFORM_ORBIS` macro. The CI path filter now includes ReXGlue platform headers so future changes there rerun the gate.
+
+The POSIX source files are currently guarded for Linux/macOS in several places (notably fibers and signal-based exception handling). They are not being falsely treated as proven Orbis implementations. Once the first compile gate reports its results, these platform-specific facilities will be addressed individually with Orbis-compatible implementations or deliberate feature boundaries.
