@@ -45,6 +45,12 @@ PS4InputDriver::~PS4InputDriver() {
   }
 }
 
+std::vector<InputDevice> PS4InputDriver::GetDevices() {
+  if (handle_ < 0) return {};
+  return {InputDevice{"ps4:0", "DualShock 4", DeviceKind::kGamepad,
+                      PromptStyle::kPlayStation, 0, "OPTIONS", "TOUCHPAD"}};
+}
+
 X_STATUS PS4InputDriver::Setup() {
   const int32_t init_result = scePadInit();
   if (init_result != 0) {
@@ -114,8 +120,12 @@ X_RESULT PS4InputDriver::ReadState(uint32_t user_index, X_INPUT_STATE* out_state
   gamepad.thumb_ry = Axis(pad.rightStick.y, true);
 
   std::lock_guard<std::mutex> guard(lock_);
+  if (std::memcmp(&gamepad, &last_state_, sizeof(gamepad)) != 0) {
+    last_state_ = gamepad;
+    ++packet_number_;
+  }
   if (out_state) {
-    out_state->packet_number = ++packet_number_;
+    out_state->packet_number = packet_number_;
     out_state->gamepad = gamepad;
   }
   return X_ERROR_SUCCESS;
