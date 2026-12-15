@@ -21,7 +21,7 @@ on:
 
 concurrency:
   group: ps4-cxx23-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
