@@ -1,0 +1,120 @@
+name: PS4 C++23 toolchain bootstrap
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ps4-port]
+    paths:
+      - 'ps4/toolchain/**'
+      - 'ps4/probe/cxx23.cpp'
+      - '.github/workflows/ps4-cxx23-toolchain.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-cxx23-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout ps4-port
+        uses: actions/checkout@v4
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld cmake ninja-build git curl xz-utils patch
+
+      - name: Download OpenOrbis SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/oo" "$RUNNER_TEMP/work"
+          curl -fL --retry 3 \
+            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \
+            -o "$RUNNER_TEMP/openorbis.tar.gz"
+          echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  $RUNNER_TEMP/openorbis.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/openorbis.tar.gz" -C "$RUNNER_TEMP/oo"
+          LINK_SCRIPT="$(find "$RUNNER_TEMP/oo" -name link.x -print -quit)"
+          test -n "$LINK_SCRIPT"
+          SDK_ROOT="$(dirname "$LINK_SCRIPT")"
+          test -f "$SDK_ROOT/lib/crt1.o"
+          echo "OO_SDK=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "PS4_FIXINC=$GITHUB_WORKSPACE/ps4/toolchain/ps4-fixinc" >> "$GITHUB_ENV"
+          echo "PS4_LIBCXX=$RUNNER_TEMP/work/libcxx-ps4" >> "$GITHUB_ENV"
+
+      - name: Fetch and patch LLVM 22.1.8 sources
+        run: |
+          git clone --depth 1 --branch llvmorg-22.1.8 https://github.com/llvm/llvm-project.git "$RUNNER_TEMP/llvm-project"
+          cd "$RUNNER_TEMP/llvm-project"
+          patch -p1 < "$GITHUB_WORKSPACE/ps4/toolchain/llvm-libcxx.patch"
+
+      - name: Build static libc++ and libc++abi for Orbis
+        shell: bash
+        run: |
+          set -euo pipefail
+          FLAGS="--target=x86_64-pc-freebsd12-elf -march=btver2 -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D_BSD_SOURCE=1 -U__FreeBSD__ -isysroot $OO_SDK -isystem $PS4_FIXINC -isystem $OO_SDK/include"
+          cmake -S "$RUNNER_TEMP/llvm-project/runtimes" -B "$RUNNER_TEMP/build-libcxx" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SYSTEM_NAME=FreeBSD \
+            -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_AR=llvm-ar \
+            -DCMAKE_RANLIB=llvm-ranlib \
+            -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+            -DCMAKE_C_FLAGS="$FLAGS" \
+            -DCMAKE_CXX_FLAGS="$FLAGS -nostdinc++" \
+            -DCMAKE_ASM_FLAGS="$FLAGS" \
+            -DCMAKE_INSTALL_PREFIX="$PS4_LIBCXX" \
+            -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi" \
+            -DLIBCXX_ENABLE_SHARED=OFF \
+            -DLIBCXX_ENABLE_STATIC=ON \
+            -DLIBCXXABI_ENABLE_SHARED=OFF \
+            -DLIBCXXABI_ENABLE_STATIC=ON \
+            -DLIBCXX_ENABLE_STATIC_ABI_LIBRARY=ON \
+            -DLIBCXX_CXX_ABI=libcxxabi \
+            -DLIBCXX_HAS_MUSL_LIBC=ON \
+            -DLIBCXX_HAS_PTHREAD_API=ON \
+            -DLIBCXXABI_HAS_PTHREAD_API=ON \
+            -DLIBCXXABI_USE_LLVM_UNWINDER=OFF \
+            -DLIBCXXABI_ENABLE_THREADS=ON \
+            -DLIBCXX_USE_COMPILER_RT=OFF \
+            -DLIBCXXABI_USE_COMPILER_RT=OFF \
+            -DLIBCXX_ENABLE_ABI_LINKER_SCRIPT=OFF \
+            -DLIBCXX_ENABLE_TIME_ZONE_DATABASE=OFF \
+            -DLIBCXX_INCLUDE_TESTS=OFF \
+            -DLIBCXX_INCLUDE_BENCHMARKS=OFF \
+            -DLIBCXX_INCLUDE_DOCS=OFF \
+            -DLIBCXXABI_INCLUDE_TESTS=OFF \
+            -DLLVM_INCLUDE_TESTS=OFF
+          cmake --build "$RUNNER_TEMP/build-libcxx" --target install-cxx install-cxxabi --parallel 2
+
+      - name: Compile C++23 PS4 smoke executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          clang++ --target=x86_64-pc-freebsd12-elf -march=btver2 -std=c++23 -fPIC -funwind-tables \
+            -D__PS4__ -DPS4 -D__ORBIS__ -U__FreeBSD__ \
+            -isysroot "$OO_SDK" -nostdinc++ \
+            -isystem "$PS4_LIBCXX/include/c++/v1" -isystem "$PS4_FIXINC" -isystem "$OO_SDK/include" \
+            -c ps4/probe/cxx23.cpp -o "$RUNNER_TEMP/out/cxx23.o"
+          ld.lld -m elf_x86_64 -pie --script "$OO_SDK/link.x" --eh-frame-hdr \
+            -L"$OO_SDK/lib" "$RUNNER_TEMP/out/cxx23.o" -lc -lkernel \
+            "$PS4_LIBCXX/lib/libc++.a" "$OO_SDK/lib/libunwind.a" "$OO_SDK/lib/crt1.o" \
+            -o "$RUNNER_TEMP/out/cxx23.elf"
+          "$OO_SDK/bin/linux/create-fself" -in="$RUNNER_TEMP/out/cxx23.elf" \
+            -out="$RUNNER_TEMP/out/eboot.bin" --eboot "eboot.bin" --paid 0x3800000000000011
+          test -s "$RUNNER_TEMP/out/eboot.bin"
+          test -s "$PS4_LIBCXX/lib/libc++.a"
+
+      - name: Upload C++23 runtime and native smoke eboot
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4-cxx23-runtime-smoke
+          path: |
+            ${{ runner.temp }}/out/eboot.bin
+            ${{ runner.temp }}/work/libcxx-ps4/lib/libc++.a
+          if-no-files-found: error
+          retention-days: 14
