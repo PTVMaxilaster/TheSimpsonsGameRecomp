@@ -29,9 +29,11 @@
 #include <chrono>
 #include <thread>
 
+#if !REX_PLATFORM_ORBIS
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_thread.h>
 #include <SDL3/SDL_timer.h>
+#endif
 #if REX_PLATFORM_ANDROID
 #include <SDL3/SDL_system.h>
 #include <jni.h>
@@ -194,6 +196,10 @@ extern "C" bool rex_audio_set_thread_priority() {
   REXAPU_INFO("Android audio worker scheduling: nice {}",
               getpriority(PRIO_PROCESS, id_t(syscall(SYS_gettid))));
   return true;
+#elif REX_PLATFORM_ORBIS
+  struct sched_param sp{};
+  sp.sched_priority = 10;
+  return pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) == 0;
 #else
   struct sched_param sp{};
   sp.sched_priority = 10;
@@ -271,7 +277,11 @@ void AudioSystem::WorkerThreadMain() {
   // stutter under load). SCHED_FIFO needs privileges we may not have, so
   // use SDL's native scheduling helper, including the desktop priority broker.
   if (!rex_audio_set_thread_priority()) {
+#if REX_PLATFORM_ORBIS
+    REXAPU_WARN("AudioWorker: cannot raise thread priority on Orbis");
+#else
     REXAPU_WARN("AudioWorker: cannot raise thread priority: {}", SDL_GetError());
+#endif
   }
   // Initialize driver and ringbuffer.
   Initialize();
@@ -350,8 +360,12 @@ void AudioSystem::WorkerThreadMain() {
           if (now < wake) {
             // SDL uses a high-resolution timer on Windows. Keep the existing
             // schedule and measure the actual wake rather than the deadline.
+#if REX_PLATFORM_ORBIS
+            std::this_thread::sleep_until(wake);
+#else
             SDL_DelayNS(
                 uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(wake - now).count()));
+#endif
             now = std::chrono::steady_clock::now();
             if (REXCVAR_GET(audio_log_underruns)) {
               const double late = std::chrono::duration<double, std::micro>(now - wake).count();
