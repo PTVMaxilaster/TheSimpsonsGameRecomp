@@ -9,7 +9,7 @@
 #include <rex/platform.h>
 #include <rex/platform/seh.h>
 
-static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC, "This file is POSIX-only");
+static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC || REX_PLATFORM_ORBIS, "This file requires a POSIX-compatible platform");
 
 #include <signal.h>
 #include <cstdlib>  // std::abort()
