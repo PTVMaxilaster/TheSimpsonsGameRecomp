@@ -270,16 +270,23 @@ add_compile_options(
 include_directories(${REXGLUE_ROOT}/include)
 
 add_subdirectory(src/core)
-add_subdirectory(src/filesystem)
-add_subdirectory(src/ui)
-add_subdirectory(src/input)
-add_subdirectory(src/audio)
-add_subdirectory(src/graphics)
-add_subdirectory(src/system)
-add_subdirectory(src/kernel)
-if(NOT ANDROID)
-    add_subdirectory(src/codegen)
-    add_subdirectory(src/rexglue)
+
+# A narrow build gate used by cross-platform bring-up CI. It configures only
+# rexcore and its vendored dependencies, avoiding unrelated desktop UI/media
+# backends until their native Orbis replacements are implemented.
+option(REXGLUE_BUILD_CORE_ONLY "Configure only rexcore and third-party dependencies" OFF)
+if(NOT REXGLUE_BUILD_CORE_ONLY)
+    add_subdirectory(src/filesystem)
+    add_subdirectory(src/ui)
+    add_subdirectory(src/input)
+    add_subdirectory(src/audio)
+    add_subdirectory(src/graphics)
+    add_subdirectory(src/system)
+    add_subdirectory(src/kernel)
+    if(NOT ANDROID)
+        add_subdirectory(src/codegen)
+        add_subdirectory(src/rexglue)
+    endif()
 endif()
 
 # Add tests subdirectory if tests are enabled
