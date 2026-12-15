@@ -330,3 +330,19 @@ Current Simpsons/ReXGlue input architecture findings:
 - The reference's compact local pad-data struct and manually declared SDK functions need to be checked against the exact OpenOrbis 0.5.4 headers before reuse; matching function names alone is not enough to establish ABI/layout correctness.
 
 Implementation boundary: add the PS4 driver and its conditional CMake/source selection without changing Windows or Linux behavior; adapt the input-system factory to select it on Orbis; compile that target in a dedicated CI gate. Do not begin audio or Vulkan presentation until this controller path compiles cleanly.
+
+
+### Native Orbis controller backend implementation (2026-12-15)
+
+Implemented in the experimental branch (compile validation pending):
+
+- Added `rex/input/ps4/ps4_input_driver.h` and `src/input/ps4/ps4_input_driver.cpp`.
+- Uses the SDK's actual `<orbis/Pad.h>` and `<orbis/UserService.h>` declarations and `OrbisPadData` / `OrbisPadVibeParam` layouts from OpenOrbis 0.5.4.
+- Opens the initial user's standard controller with `scePadOpen`; reads buttons, both analog sticks and L2/R2; maps Cross/Circle/Square/Triangle to Xbox A/B/X/Y; maps OPTIONS to Start and touchpad click to Back; sends vibration with `scePadSetVibration`.
+- Registers one stable `DualShock 4` device (`ps4:0`) so the existing ReXGlue player-routing system can discover and assign it. Packet numbers change only when the reported gamepad state changes.
+- `src/input/CMakeLists.txt` now selects the native Orbis source and excludes SDL3, XInput and desktop keyboard/mouse sources on Orbis. Non-Orbis source selection remains unchanged.
+- `input_system.cpp` selects the PS4 backend on Orbis and retains the existing desktop/Android factory branches.
+- Added `REXGLUE_BUILD_INPUT_ONLY`, an isolated CMake gate that builds `rexcore` plus `rexinput` without requiring the unfinished PS4 UI/audio/graphics modules.
+- CI workflow updated to build both `rexcore` and `rexinput`.
+
+The first CI attempts were cancelled during host-tool installation while the workflow's shell continuation was corrected. No input-backend compile result has been recorded yet. The implementation is not hardware-tested; input behavior, controller reconnection, vibration and menu keystroke behavior remain to be validated.
