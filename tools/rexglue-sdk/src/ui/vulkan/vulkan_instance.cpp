@@ -48,11 +48,8 @@ std::unique_ptr<VulkanInstance> VulkanInstance::Create(const bool with_surface,
 #if REX_PLATFORM_ORBIS
   ifn.vkGetInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(
       ps4kit::vk_get_instance_proc_addr());
-  if (ifn.vkGetInstanceProcAddr) {
-    ifn.vkDestroyInstance = PFN_vkDestroyInstance(
-        ifn.vkGetInstanceProcAddr(nullptr, "vkDestroyInstance"));
-  }
-  functions_loaded = ifn.vkGetInstanceProcAddr != nullptr && ifn.vkDestroyInstance != nullptr;
+  // vkDestroyInstance is instance-level; resolve it only after vkCreateInstance.
+  functions_loaded = ifn.vkGetInstanceProcAddr != nullptr;
 #else
   if (!vulkan_instance->loader_.Load(platform::lib_names::kVulkanLoader)) {
     REXLOG_ERROR("Failed to load {}", platform::lib_names::kVulkanLoader);
@@ -354,6 +351,18 @@ std::unique_ptr<VulkanInstance> VulkanInstance::Create(const bool with_surface,
                  vk::to_string(vk::Result(instance_create_result)));
     return nullptr;
   }
+
+#if REX_PLATFORM_ORBIS
+  // The static RADV entry point supplies instance-level commands through the
+  // newly created dispatchable instance, not through a null-instance lookup.
+  ifn.vkDestroyInstance = PFN_vkDestroyInstance(
+      ifn.vkGetInstanceProcAddr(vulkan_instance->instance_, "vkDestroyInstance"));
+  if (!ifn.vkDestroyInstance) {
+    REXLOG_ERROR("Static Orbis Vulkan backend did not expose vkDestroyInstance");
+    vulkan_instance->instance_ = VK_NULL_HANDLE;
+    return nullptr;
+  }
+#endif
 
   // Load instance functions.
 
