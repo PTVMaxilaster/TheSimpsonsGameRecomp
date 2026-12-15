@@ -75,7 +75,7 @@ class PosixMappedMemory : public MappedMemory {
     }
     if (file_descriptor_ >= 0) {
       if (truncate_size) {
-        ftruncate64(file_descriptor_, off64_t(truncate_size));
+        ftruncate(file_descriptor_, static_cast<off_t>(truncate_size));
       }
       close(file_descriptor_);
       file_descriptor_ = -1;
