@@ -77,9 +77,15 @@ if(ANDROID)
 elseif(WIN32)
     set(REXUI_PLATFORM_SOURCES
         surface_win.cpp
-        window_win.cpp
+        window_ps4.cpp
         windowed_app_context_win.cpp
     )
+elseif(REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis")
+    # Do not let Orbis fall through to the GNU/Linux GTK/X11 implementation.
+    # The native PS4 window/context and VK_EXT_headless_surface integration are
+    # not implemented in this branch yet; fail clearly until that platform layer exists.
+    message(FATAL_ERROR
+        "ReXGlue Orbis UI is not implemented yet. Refusing to select GTK/X11 desktop sources.")
 else()
     set(REXUI_PLATFORM_SOURCES
         surface_gnulinux.cpp
