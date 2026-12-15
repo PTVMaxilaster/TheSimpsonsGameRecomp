@@ -205,6 +205,25 @@ jobs:
         run: |
           set -euo pipefail
           cmake --build "$RUNNER_TEMP/rexglue-ui-orbis" --target rexui rexui_ps4_entrypoint_check --parallel 2
+      - name: Configure isolated ReXGlue PS4 graphics backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S tools/rexglue-sdk -B "$RUNNER_TEMP/rexglue-graphics-orbis" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps4/toolchain/orbis-llvm22.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREXGLUE_PLATFORM_ORBIS=ON \
+            -DREXGLUE_ENABLE_TRACY=OFF \
+            -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
+            -DREXGLUE_BUILD_CORE_ONLY=OFF \
+            -DREXGLUE_BUILD_GRAPHICS_ONLY=ON \
+            -DREXGLUE_USE_VULKAN=ON
+      - name: Compile ReXGlue PS4 Vulkan graphics backend
+        # Compile gate only: validates rexgraphics source compatibility, not a PS4 Vulkan driver or display output.
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build "$RUNNER_TEMP/rexglue-graphics-orbis" --target rexgraphics --parallel 2
 
       - name: Upload C++23 runtime and native smoke eboot
         uses: actions/upload-artifact@v4
