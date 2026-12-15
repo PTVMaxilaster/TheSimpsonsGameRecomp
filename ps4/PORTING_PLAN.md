@@ -105,3 +105,36 @@ The workflow now avoids that missing action and instead:
 Commit: `a7cf40bd91362b4a2bc06c8b526e7adcd1d205be`.
 
 The corrected workflow has been committed, but a new run has not yet appeared in the Actions run list at the time of this update. Therefore compilation remains unverified. The probe remains intentionally separate from the game and does not claim to be a Simpsons build or installable PKG.
+
+
+## Native PS4 CI probe milestone — SUCCESS (2026-12-15)
+
+The isolated native probe now builds successfully in GitHub Actions.
+
+- Successful run: [Actions run #7](https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49564410491).
+- Commit: `fd5b27e20432e1f13a147063486638f28027ce90`.
+- All steps passed: install LLVM/SDK, compile and link the Orbis ELF, convert it with `create-fself`, and upload the artifact.
+- Artifact: `ps4-native-eboot-probe` (artifact ID `16892197806`).
+- The downloaded artifact ZIP contains `eboot.bin`; its size is 87,816 bytes (non-empty).
+- The workflow uses host Clang/LLD 18 with the OpenOrbis 0.5.4 SDK headers, linker script, libraries and `create-fself`. It is a minimal C probe only; it does not compile ReXGlue, C++23, SDL, Vulkan, or Simpsons game code.
+
+The earlier statements in this document that no artifact was produced or that the probe remained unverified are superseded by this successful milestone. This confirms the CI can produce a native-format PS4 `eboot.bin`; it does **not** yet prove that it launches on the user's console, and it is not a PKG or a game build.
+
+## Next engineering stage — modern C++23 toolchain bootstrap
+
+The next gate is not to compile all 82k+ generated game functions immediately. First establish a repeatable CI environment capable of compiling and linking a tiny C++23 program against the PS4 runtime libraries.
+
+The Skate 3 reference's modern toolchain configuration shows why the C probe is insufficient:
+
+- OpenOrbis' bundled libc++ 11 is too old for this ReXGlue C++20/23 codebase.
+- The reference builds a static LLVM 22 libc++/libc++abi against the OpenOrbis musl environment, while retaining the SDK's libunwind.
+- Its PS4 build uses the Jaguar target (`-march=btver2`), PS4 platform defines, and a header compatibility overlay (`ps4-fixinc`); these are distinct from the current generic Clang 18 probe.
+- The reference toolchain files assume a particular local workspace layout, so CI paths and dependency downloads must be adapted rather than copied verbatim.
+
+Implementation sequence:
+1. Pin and bootstrap the required LLVM 22 toolchain and OpenOrbis/orbis-ports dependencies in an isolated workflow.
+2. Build or obtain the matching static libc++/libc++abi and validate a C++23 executable using a small PS4-only test target.
+3. Only then introduce a separate PS4 CMake configuration for ReXGlue and begin selective runtime adaptation (input, audio, presentation, threading, memory and filesystem).
+4. Keep Windows/Penryn and `main` untouched throughout.
+
+The probe's current workflow remains a permanent low-level smoke test; it should not be mistaken for the future full-game build.
