@@ -109,3 +109,8 @@ if(REXGLUE_ENABLE_PERF_COUNTERS)
     target_compile_definitions(rexcore PUBLIC
         $<$<NOT:$<CONFIG:Release>>:REXGLUE_ENABLE_PERF_COUNTERS>)
 endif()
+
+# Orbis fibers use a dedicated SysV context switch; ucontext is not compatible with the PS4 ABI.
+if(REXGLUE_PLATFORM_ORBIS)
+    target_sources(rexcore PRIVATE fiber_ps4.cpp)
+endif()
