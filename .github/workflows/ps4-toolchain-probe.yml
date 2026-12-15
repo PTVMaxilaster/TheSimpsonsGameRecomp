@@ -27,7 +27,7 @@ jobs:
             set -eux
             mkdir -p out/ps4-probe
             clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c -isysroot "$OO_PS4_TOOLCHAIN" -isystem "$OO_PS4_TOOLCHAIN/include" ps4/probe/main.c -o out/ps4-probe/main.o
-            ld.lld -m elf_x86_64 -pie --script "$OO_PS4_TOOLCHAIN/link.x" --eh-frame-hdr -L"$OO_PS4_TOOLCHAIN/lib" -lc -lkernel "$OO_PS4_TOOLCHAIN/lib/crt1.o" out/ps4-probe/main.o -o out/ps4-probe/probe.elf
+            ld.lld -m elf_x86_64 -pie --script "$OO_PS4_TOOLCHAIN/link.x" --eh-frame-hdr -L"$OO_PS4_TOOLCHAIN/lib" out/ps4-probe/main.o -lc -lkernel "$OO_PS4_TOOLCHAIN/lib/crt1.o" -o out/ps4-probe/probe.elf
             "$OO_PS4_TOOLCHAIN/bin/linux/create-fself" -in=out/ps4-probe/probe.elf -out=out/ps4-probe/eboot.bin --eboot "eboot.bin" --paid 0x3800000000000011
             test -s out/ps4-probe/eboot.bin
             file out/ps4-probe/eboot.bin
