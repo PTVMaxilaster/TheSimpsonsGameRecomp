@@ -310,10 +310,13 @@ message(STATUS "  Tracy: ${REXGLUE_ENABLE_TRACY}")
 message(STATUS "  Perf Counters: ${REXGLUE_ENABLE_PERF_COUNTERS}")
 message(STATUS "===========================================")
 
-# SDK install/export rules (skipped when consumed as a subdirectory)
-if(PROJECT_IS_TOP_LEVEL)
+# SDK install/export rules (skipped for the isolated core-only PS4 compile gate
+# and when consumed as a subdirectory).
+if(PROJECT_IS_TOP_LEVEL AND NOT REXGLUE_BUILD_CORE_ONLY)
     include(cmake/rexglue_devenv.cmake)
     include(cmake/rexglue_install.cmake)
+elseif(PROJECT_IS_TOP_LEVEL)
+    message(STATUS "Core-only validation: skipping full SDK install/export rules")
 else()
     # When consumed via add_subdirectory(), provide the same interface as find_package().
     # This sets REXGLUE_SHARE_DIR and makes rexglue_configure_target() available.
