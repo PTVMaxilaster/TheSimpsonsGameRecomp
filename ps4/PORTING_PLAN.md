@@ -424,3 +424,6 @@ The actual audio system contract was inspected in `audio_system.h`, `audio_drive
 - The existing conversion helper already implements the established 5.1 planar big-endian float to interleaved stereo little-endian float downmix, including the dialogue/surround gains and soft limiter. Reuse it rather than creating a second channel-mapping implementation.
 
 This resolves the factory-injection question. It does not yet implement or compile a native output driver, and no PS4 audio playback is claimed.
+
+
+OpenOrbis link-library verification: the official OpenOrbis v0.5.4 SDL2 sample Makefile explicitly links `-lSceAudioOut` (alongside `-lkernel`, `-lSceUserService`, and `-lScePad`). The native backend's link dependency is therefore `SceAudioOut`; do not leave it as an assumed library name. Source: `OpenOrbis/OpenOrbis-PS4-Toolchain`, tag `v0.5.4`, `samples/SDL2/Makefile`. This verifies the SDK sample's linker spelling, not that the current Simpsons CMake target has been linked or that the audio call succeeds on hardware.
