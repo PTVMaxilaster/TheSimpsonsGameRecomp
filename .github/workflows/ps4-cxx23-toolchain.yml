@@ -190,22 +190,12 @@ jobs:
 
           # Orbis uses Unix/POSIX timing APIs, but is not BSD libc for libc++ locale selection.
           # Keep Mesa's Unix path enabled without turning on BSD-only platform branches.
-          python3 - "$PSB/src/mesa/src/util/detect_os.h" <<'PY'
-          from pathlib import Path
-          import sys
-          path = Path(sys.argv[1])
-          source = path.read_text()
-          marker = "#if defined(__linux__)"
-          addition = "#if defined(__ORBIS__)\\n#define DETECT_OS_UNIX 1\\n#endif\\n"
-          if marker not in source or "defined(__ORBIS__)" in source:
-              raise SystemExit("Unexpected Mesa detect_os.h layout")
-          path.write_text(source.replace(marker, addition + marker, 1))
-          PY
+          python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); s=p.read_text(); marker="#if defined(__linux__)"; addition="#if defined(__ORBIS__)\\n#define DETECT_OS_UNIX 1\\n#endif\\n"; assert marker in s and "defined(__ORBIS__)" not in s; p.write_text(s.replace(marker, addition + marker, 1))' "$PSB/src/mesa/src/util/detect_os.h"
           grep -q '^#ifndef DETECT_OS_UNIX' "$PSB/src/mesa/src/util/detect_os.h"
           grep -q -A2 '^#if defined(__ORBIS__)$' "$PSB/src/mesa/src/util/detect_os.h"
 
-          PSB="$PSB" OPENORBIS="$OO_SDK" PS4_SYSROOT="$PS4_SYSROOT" \\
-            PS4_MESA_BUILD="$PS4_MESA_BUILD" CLANG_VER=22 JOBS=2 \\
+          PSB="$PSB" OPENORBIS="$OO_SDK" PS4_SYSROOT="$PS4_SYSROOT" \
+            PS4_MESA_BUILD="$PS4_MESA_BUILD" CLANG_VER=22 JOBS=2 \
             bash tools/ps4-kit/gpu/build-mesa.sh
 
       - name: Link static Mesa RADV and PS4 VideoOut WSI probe
