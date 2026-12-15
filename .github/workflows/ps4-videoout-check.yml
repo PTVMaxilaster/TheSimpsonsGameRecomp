@@ -49,6 +49,7 @@ jobs:
           SDK_ROOT="$(dirname "$LINK_SCRIPT")"
           test -f "$SDK_ROOT/lib/crt1.o"
           echo "OO_SDK=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "OO_PS4_TOOLCHAIN=$SDK_ROOT" >> "$GITHUB_ENV"
 
       - name: Compile and link VideoOut ABI probe
         shell: bash
