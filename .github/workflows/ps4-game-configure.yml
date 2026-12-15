@@ -94,8 +94,9 @@ jobs:
           if [ -z "$LIBCXX_HEADERS" ]; then
             echo "Artifact predates header publishing; retrieving the pinned LLVM libc++ headers."
             git clone --depth 1 --filter=blob:none --sparse --branch llvmorg-22.1.8 https://github.com/llvm/llvm-project.git "$RUNNER_TEMP/llvm-project"
-            git -C "$RUNNER_TEMP/llvm-project" sparse-checkout set libcxx/include/c++/v1
-            LIBCXX_HEADERS="$RUNNER_TEMP/llvm-project/libcxx/include/c++/v1"
+            git -C "$RUNNER_TEMP/llvm-project" sparse-checkout set libcxx/include
+            LIBCXX_HEADERS="$RUNNER_TEMP/llvm-project/libcxx/include"
+            test -f "$LIBCXX_HEADERS/__config"
           fi
           cp -a "$LIBCXX_HEADERS" "$RUNNER_TEMP/ps4-libcxx/include/c++/v1"
           echo "OO_SDK=$SDK_ROOT" >> "$GITHUB_ENV"
