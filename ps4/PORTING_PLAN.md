@@ -138,3 +138,14 @@ Implementation sequence:
 4. Keep Windows/Penryn and `main` untouched throughout.
 
 The probe's current workflow remains a permanent low-level smoke test; it should not be mistaken for the future full-game build.
+
+
+## C++23 toolchain bootstrap — first CI implementation (2026-12-15)
+
+Added an isolated workflow and inputs under `ps4/toolchain/`:
+
+- LLVM libc++/libc++abi Orbis compatibility patch and PS4 header overlay (`ps4-fixinc`), aligned to the public Skate 3 reference implementation.
+- `ps4/probe/cxx23.cpp`: small C++23 smoke program using `std::expected`, `std::string`, and `std::vector`.
+- `.github/workflows/ps4-cxx23-toolchain.yml`: downloads the pinned OpenOrbis 0.5.4 SDK, checks its SHA-256, fetches LLVM 22.1.8 source, builds static libc++/libc++abi for the Orbis musl environment, then links and converts the C++23 smoke test to a native `eboot.bin`. It publishes the runtime library and smoke eboot as an artifact.
+
+This is an initial CI implementation, not yet a verified C++23 build. Its first Actions run will determine whether the LLVM runtime configuration and SDK integration need adjustment. It is deliberately separate from the successful C probe and all Windows workflows.
