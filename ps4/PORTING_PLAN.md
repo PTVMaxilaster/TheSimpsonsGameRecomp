@@ -315,3 +315,18 @@ Run #44 succeeded: https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/action
 This is the first successful complete compile of the isolated ReXGlue core target for Orbis. It does not link the full ReXGlue runtime, does not compile Simpsons game code, and does not establish runtime correctness or console boot. Warnings remain for unused parameters/functions and a redundant lambda capture; no compiler errors blocked the target.
 
 **Next engineering gate:** add PS4-native input (`scePad`) and system/runtime integration, then tackle audio (`sceAudioOut`) and video/Vulkan presentation. The generic desktop UI/SDL path must not be enabled on Orbis. Keep each backend isolated and compile-checked.
+
+
+### Next backend audit — PS4 controller input (2026-12-15)
+
+The first runtime backend selected for implementation is the native DualShock 4 input path through `scePad`, using the Skate 3 port only as a reference.
+
+Current Simpsons/ReXGlue input architecture findings:
+
+- `src/input/CMakeLists.txt` currently compiles SDL input on every non-Windows target and links SDL3 unconditionally. This must become an explicit Orbis branch; Orbis must not compile or link the desktop SDL driver.
+- `input_system.cpp` includes the SDL driver unconditionally and creates it when the `input_backend` cvar is `sdl`. It also adds the keyboard/mouse driver on non-Android targets. The Orbis path needs to instantiate the native PS4 driver and avoid desktop keyboard/mouse setup unless a real PS4 UI/input path is provided.
+- The existing `InputDriver` interface in this ReXGlue revision has no `GetStateUi` virtual method. The Skate 3 reference driver declares that method as an override, so its input files cannot be copied verbatim; they must be adapted to this branch's exact interface.
+- The reference driver maps Cross/Circle/Square/Triangle to Xbox A/B/X/Y, OPTIONS to Start, touchpad click to Back, analog axes/triggers, and vibration. It uses `sceUserServiceGetInitialUser`, `scePadInit`, `scePadOpen`, `scePadReadState`, `scePadSetVibration`, and `scePadClose`.
+- The reference's compact local pad-data struct and manually declared SDK functions need to be checked against the exact OpenOrbis 0.5.4 headers before reuse; matching function names alone is not enough to establish ABI/layout correctness.
+
+Implementation boundary: add the PS4 driver and its conditional CMake/source selection without changing Windows or Linux behavior; adapt the input-system factory to select it on Orbis; compile that target in a dedicated CI gate. Do not begin audio or Vulkan presentation until this controller path compiles cleanly.
