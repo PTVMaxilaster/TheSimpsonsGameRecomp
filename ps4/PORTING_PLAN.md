@@ -230,3 +230,11 @@ Source inspection found that `threading_posix.cpp` and `seh_posix.cpp` contained
 The PS4 fiber path is now selected separately through `fiber_ps4.cpp`; the generic POSIX fiber implementation remains excluded by its Linux/macOS platform guard. Signal-context exception handling remains a separate unresolved issue: FreeBSD's `ucontext_t` layout differs from Linux's `gregs` layout, so the Linux signal handler must not be enabled for Orbis by simply aliasing Orbis to Linux.
 
 CI run #14 (fiber backend selection) and run #15 (fiber implementation) were still active during this work. The new POSIX guard change triggered run #16: https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49571116948 . Next step is to use its actual compiler diagnostics to resolve the next core-only blocker. No full runtime, game executable, or PKG has been produced.
+
+### ReXGlue core gate — CMake workflow correction (2026-12-15)
+
+The first core-only configure attempt did not actually receive `REXGLUE_BUILD_CORE_ONLY=ON`: a missing shell line-continuation character after `-DREXGLUE_ENABLE_TESTS=OFF` caused the option to be executed as a separate shell command. CMake therefore entered the desktop UI module and failed on the unavailable `gtk+-3.0` dependency. This was a workflow syntax error, not an Orbis compiler incompatibility.
+
+Corrected the command continuation in commit `b44500c1d04fd840a6784ac7de82b0aef0be3fd9`. The C++23 runtime build and native smoke `eboot.bin` had passed in the failed run; the corrected run must now validate the actual `rexcore` configure/build.
+
+Source audit also identified Linux-specific assumptions that may surface in the next compile: `threading_posix.cpp` unconditionally includes `sys/eventfd.h` and calls `syscall(SYS_gettid)`, neither of which should be presumed available in Orbis. These will be addressed only against concrete Orbis SDK/compiler diagnostics. The POSIX signal/SEH path remains experimental and is not considered runtime-safe merely because its compile-time platform guard now admits Orbis.
