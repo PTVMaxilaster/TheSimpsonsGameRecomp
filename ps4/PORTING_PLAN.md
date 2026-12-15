@@ -427,3 +427,17 @@ This resolves the factory-injection question. It does not yet implement or compi
 
 
 OpenOrbis link-library verification: the official OpenOrbis v0.5.4 SDL2 sample Makefile explicitly links `-lSceAudioOut` (alongside `-lkernel`, `-lSceUserService`, and `-lScePad`). The native backend's link dependency is therefore `SceAudioOut`; do not leave it as an assumed library name. Source: `OpenOrbis/OpenOrbis-PS4-Toolchain`, tag `v0.5.4`, `samples/SDL2/Makefile`. This verifies the SDK sample's linker spelling, not that the current Simpsons CMake target has been linked or that the audio call succeeds on hardware.
+
+
+## FSELF conversion artifact audit (2026-12-15)
+
+The existing Orbis game ELF from run 49646139183 was passed through OpenOrbis `create-fself` in run 49652135555. The conversion command completed with exit status 0, and the resulting `eboot.bin` was uploaded as artifact 16934515183 (64,397,688 bytes).
+
+Independent inspection of the downloaded artifact confirms:
+- ELF64, x86-64, FreeBSD OSABI (9), and Orbis executable type `0xfe10`.
+- The output contains Orbis-specific program-header types and dynamic tags; it is not merely the original ELF header with its type byte changed.
+- The conversion step resolved the build-time `librexruntime.so` dependency and emitted the FSELF artifact.
+
+This is a successful **FSELF conversion/tooling milestone**, not proof that the executable is a complete or bootable PS4 game. The current repository README explicitly states that game content is not included; the manifest points to an external `extracted/default.xex` game root. The current PS4 porting audit also identifies missing/unfinished PS4-specific ReXGlue integration (including native input, audio, presentation, and OS services). Therefore, do not proceed directly to a purported full-game PKG or claim console compatibility.
+
+Next gate: audit and implement the missing PS4 runtime/application integration, then build a minimal, genuinely native homebrew boot package as a separate hardware-validation step. A full-game PKG must wait until the user supplies their own legally obtained game content and the runtime dependencies/launch path are validated. No PS4 hardware boot test has been performed.
