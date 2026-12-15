@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build python3 curl xz-utils git
+          sudo apt-get install -y cmake ninja-build ccache python3 curl xz-utils git
           curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
           sudo bash "$RUNNER_TEMP/llvm.sh" 22
           sudo apt-get install -y clang-22 lld-22 llvm-22
@@ -79,13 +79,27 @@ jobs:
           echo "PS4_LIBCXX=$RUNNER_TEMP/ps4-libcxx" >> "$GITHUB_ENV"
           echo "PS4_FIXINC=$GITHUB_WORKSPACE/ps4/toolchain/ps4-fixinc" >> "$GITHUB_ENV"
 
-      - name: Restore incremental Simpsons/Ninja build cache
+      - name: Restore incremental Simpsons/Ninja and compiler cache
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/simpsons-orbis
+          path: |
+            ${{ runner.temp }}/simpsons-orbis
+            ${{ github.workspace }}/tools/rexglue-sdk/out/orbis-amd64
+            ${{ runner.temp }}/ccache
           key: ps4-simpsons-orbis-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             ps4-simpsons-orbis-${{ runner.os }}-
+      - name: Prepare reusable compiler cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ccache"
+          export CCACHE_DIR="$RUNNER_TEMP/ccache"
+          ccache --max-size=3G
+          ccache --zero-stats
+          echo "Compiler cache restored; per-run statistics reset."
+          ccache --show-stats
+
       - name: Configure the actual Simpsons game target for Orbis
         shell: bash
         run: |
@@ -190,12 +204,23 @@ jobs:
           file "$RUNNER_TEMP/simpsons-orbis/simpsons"
           llvm-readelf-22 -h "$RUNNER_TEMP/simpsons-orbis/simpsons"
 
+      - name: Report compiler cache reuse
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          export CCACHE_DIR="$RUNNER_TEMP/ccache"
+          ccache --show-stats
+
       # Persist Ninja objects even when the final link fails, so the next run can resume.
-      - name: Save incremental Simpsons/Ninja build cache
+      - name: Save incremental Simpsons/Ninja and compiler cache
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: ${{ runner.temp }}/simpsons-orbis
+          path: |
+            ${{ runner.temp }}/simpsons-orbis
+            ${{ github.workspace }}/tools/rexglue-sdk/out/orbis-amd64
+            ${{ runner.temp }}/ccache
           key: ps4-simpsons-orbis-${{ runner.os }}-${{ github.sha }}
 
       - name: Upload linked PS4 game ELF
