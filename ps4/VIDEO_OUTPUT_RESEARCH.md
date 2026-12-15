@@ -33,11 +33,15 @@ It is a compile/link ABI check only. It does not execute those functions, initia
 
 ## Remaining video dependencies
 
-The existing C++23 workflow downloads the standalone OpenOrbis 0.5.4 toolchain and builds libc++/libc++abi, but it does not yet build or import the complete orbis-ports Mesa/RADV bundle used by the reference. Therefore:
-- VideoOut symbols may be linkable from the SDK, but that alone is not a working Vulkan display path.
-- The exact Mesa/RADV build and its Vulkan loader/ICD integration must be made reproducible in CI.
-- The ReXGlue UI platform layer must add a PS4 surface/window/context and avoid GTK/Linux desktop selection.
-- The Vulkan presenter must recognize `VK_EXT_headless_surface` and create that surface for the PS4 display.
+The latest public Mesa PS4 source audit changes the status of one item: `orbis-ports/mesa-ps4` branch `orbis` already contains `src/vulkan/wsi/wsi_orbis.c`, and its README states that the WSI arm is landed and built into the driver. The implementation calls `sceVideoOutRegisterBuffers` and `sceVideoOutSubmitFlip` on console builds. Therefore the WSI itself is not a missing feature to write from scratch; the missing work in this project is reproducibly obtaining/building/linking the correct Mesa/RADV + Vulkan loader stack and integrating ReXGlue with its headless-surface extension.
+
+The standalone OpenOrbis 0.5.4 workflow still does not import that graphics stack. Also, the old `orbis-porting-kit` repository is now archived and its README says it is superseded by `orbsdk`; the old `orbis-sdk-v1` bundle should not be treated as the only current route. The exact current bundle/action and its pinned versions must be inspected before adopting it in CI.
+
+Remaining:
+- Integrate a pinned, reproducible PS4 Mesa/RADV + Vulkan loader bundle in CI.
+- Add the ReXGlue PS4 surface/window/context and `VK_EXT_headless_surface` support, following the audited Skate 3 patch without copying game-specific code.
+- Build the UI/graphics/runtime and Simpsons target after platform sources exist.
+- Validate actual display output on hardware.
 - Full application and game targets remain outside the currently validated compile gate.
 
 ## Validation boundary
@@ -48,9 +52,9 @@ Previously validated by Actions run 69:
 - ReXGlue `rexcore`, `rexinput`, and `rexaudio_orbis` compile.
 
 Not yet validated:
-- The new VideoOut ABI probe until its new Actions run succeeds.
-- Mesa/RADV PS4 build and WSI.
-- Vulkan surface/swapchain creation on PS4.
+- The new VideoOut ABI probe (run #70 was cancelled before reaching that step; a later run must complete it).
+- Building/linking the current Mesa/RADV + Vulkan loader stack in this repository's CI.
+- ReXGlue Vulkan headless-surface/swapchain creation on PS4.
 - VideoOut scanout on hardware.
 - Full ReXGlue UI/graphics/runtime or Simpsons build.
 - Runtime compatibility on firmware 14.02.
