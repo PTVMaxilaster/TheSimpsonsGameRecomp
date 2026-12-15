@@ -23,7 +23,7 @@ jobs:
       - name: Install host build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld cmake ninja-build git curl xz-utils patch
+          sudo apt-get install -y clang lld llvm-18 llvm-18-tools cmake ninja-build git curl xz-utils patch
 
       - name: Download OpenOrbis SDK
         shell: bash
@@ -53,6 +53,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          LLVM_AR="$(command -v llvm-ar-18)"
+          LLVM_RANLIB="$(command -v llvm-ranlib-18)"
+          test -x "$LLVM_AR"
+          test -x "$LLVM_RANLIB"
           FLAGS="--target=x86_64-pc-freebsd12-elf -march=btver2 -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D_BSD_SOURCE=1 -U__FreeBSD__ -isysroot $OO_SDK -isystem $PS4_FIXINC -isystem $OO_SDK/include"
           cmake -S "$RUNNER_TEMP/llvm-project/runtimes" -B "$RUNNER_TEMP/build-libcxx" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -60,8 +64,8 @@ jobs:
             -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_CXX_COMPILER=clang++ \
-            -DCMAKE_AR=llvm-ar \
-            -DCMAKE_RANLIB=llvm-ranlib \
+            -DCMAKE_AR="$LLVM_AR" \
+            -DCMAKE_RANLIB="$LLVM_RANLIB" \
             -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
             -DCMAKE_C_FLAGS="$FLAGS" \
             -DCMAKE_CXX_FLAGS="$FLAGS -nostdinc++" \
