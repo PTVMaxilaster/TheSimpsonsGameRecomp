@@ -441,3 +441,25 @@ Independent inspection of the downloaded artifact confirms:
 This is a successful **FSELF conversion/tooling milestone**, not proof that the executable is a complete or bootable PS4 game. The current repository README explicitly states that game content is not included; the manifest points to an external `extracted/default.xex` game root. The current PS4 porting audit also identifies missing/unfinished PS4-specific ReXGlue integration (including native input, audio, presentation, and OS services). Therefore, do not proceed directly to a purported full-game PKG or claim console compatibility.
 
 Next gate: audit and implement the missing PS4 runtime/application integration, then build a minimal, genuinely native homebrew boot package as a separate hardware-validation step. A full-game PKG must wait until the user supplies their own legally obtained game content and the runtime dependencies/launch path are validated. No PS4 hardware boot test has been performed.
+
+## ReXApp backend wiring audit (2026-12-15)
+
+A follow-up source audit confirms that the previously separate Orbis backend compile gates are connected to the application startup path:
+
+- `src/ui/rex_app.cpp` selects `rex::audio::ps4::PS4AudioSystem` under `REX_PLATFORM_ORBIS`; the SDL audio system remains selected on non-Orbis platforms.
+- The same application setup assigns `rex::input::CreateDefaultInputSystem`. In `src/input/input_system.cpp`, the Orbis branch creates `PS4InputDriver` and does not compile/select SDL or desktop keyboard/mouse drivers.
+- `src/audio/CMakeLists.txt` defines `rexaudio_orbis` with the native `sceAudioOut` driver and the existing XMA decoder sources; the Orbis target links `SceAudioOut`.
+- `src/input/CMakeLists.txt` selects the native PS4 input source and excludes SDL3 from the Orbis input target.
+- The Orbis UI source selection avoids GTK/X11/XI, uses the PS4 surface/window/UI-loop sources, and the Vulkan presenter creates `VK_EXT_headless_surface`. The Vulkan instance requests and loads that extension when available.
+
+This closes the source-level factory-selection question for audio and input; it does not prove that either device works on console hardware. The isolated CI gates validate compilation of the core/input/audio objects and the UI/entry-point sources, not a complete linked Vulkan application or successful display presentation.
+
+### Current remaining gates
+
+1. Reproducibly provision and link the PS4 Mesa/RADV + Vulkan loader stack that provides the Orbis WSI implementation. The ReXGlue headless-surface path depends on that WSI to submit frames to VideoOut.
+2. Build the complete application against that graphics stack, including the full runtime and generated Simpsons code, then inspect the final ELF/FSELF dependencies.
+3. Create a separate minimal hardware-validation package only from a real test executable and valid package metadata; do not label it as the full game.
+4. Validate launch, controller input, audio output, and visible presentation on the PS4. None of those hardware behaviors is currently confirmed.
+5. Package the full game only after the user's legally obtained game data is supplied and the runtime launch path is validated.
+
+The FSELF artifact from run #5 remains a successful conversion milestone. No additional FSELF conversion is needed until the executable or its dependencies materially change.
