@@ -6,7 +6,6 @@ on:
     branches: [ps4-port]
     paths:
       - 'ps4/toolchain/**'
-      - 'tools/rexglue-sdk/CMakeLists.txt'
       - 'tools/rexglue-sdk/src/core/**'
       - 'tools/rexglue-sdk/src/core/threading_posix.cpp'
       - 'tools/rexglue-sdk/src/input/**'
@@ -142,7 +141,7 @@ jobs:
             -DREXGLUE_BUILD_CORE_ONLY=ON \
             -DREXGLUE_BUILD_INPUT_ONLY=ON \\
             -DREXGLUE_BUILD_AUDIO_WORKER_ONLY=ON
-      - name: Build ReXGlue core and Orbis input object targets
+      - name: Build ReXGlue core, Orbis input and audio worker
         # Compile-only gates for scePad and the SDL-independent audio worker; no hardware test is implied.
         shell: bash
         run: |
