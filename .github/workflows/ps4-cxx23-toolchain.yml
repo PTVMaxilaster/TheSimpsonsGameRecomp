@@ -17,6 +17,9 @@ on:
       - 'tools/rexglue-sdk/thirdparty/renderdoc/**'
       - 'ps4/probe/cxx23.cpp'
       - 'ps4/probe/videoout.c'
+      - 'simpsons/CMakeLists.txt'
+      - 'simpsons/src/**'
+      - 'modkit/CMakeLists.txt'
       - '.github/workflows/ps4-cxx23-toolchain.yml'
 
 concurrency:
@@ -196,5 +199,6 @@ jobs:
             ${{ runner.temp }}/out/eboot.bin
             ${{ runner.temp }}/videoout/videoout-eboot.bin
             ${{ runner.temp }}/work/libcxx-ps4/lib/libc++.a
+            ${{ runner.temp }}/work/libcxx-ps4/include/c++/v1/
           if-no-files-found: error
           retention-days: 14
