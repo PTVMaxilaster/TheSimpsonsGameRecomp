@@ -125,6 +125,11 @@ target_include_directories(rexui PRIVATE
     ${REXGLUE_ROOT}/src  # For ui/shaders/bytecode includes
 )
 
+if(REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis")
+    # ps4-kit exposes the statically linked RADV/VideoOut WSI entry point.
+    target_include_directories(rexui PRIVATE ${REXGLUE_ROOT}/../ps4-kit/gpu)
+endif()
+
 target_link_libraries(rexui PUBLIC
     rexcore
     renderdoc
