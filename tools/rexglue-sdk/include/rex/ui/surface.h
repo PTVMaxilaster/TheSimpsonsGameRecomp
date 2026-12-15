@@ -33,12 +33,15 @@ class Surface {
     kTypeIndex_XcbWindow,
     // Windows.
     kTypeIndex_Win32Hwnd,
+    // The PS4's single display, presented through Mesa's headless WSI.
+    kTypeIndex_PS4Display,
   };
   using TypeFlags = uint32_t;
   enum : TypeFlags {
     kTypeFlag_AndroidNativeWindow = TypeFlags(1) << kTypeIndex_AndroidNativeWindow,
     kTypeFlag_XcbWindow = TypeFlags(1) << kTypeIndex_XcbWindow,
     kTypeFlag_Win32Hwnd = TypeFlags(1) << kTypeIndex_Win32Hwnd,
+    kTypeFlag_PS4Display = TypeFlags(1) << kTypeIndex_PS4Display,
   };
 
   Surface(const Surface& surface) = delete;
