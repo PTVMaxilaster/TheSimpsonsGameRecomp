@@ -805,11 +805,10 @@ class PosixCondition<Thread> : public PosixConditionBase {
     if (sched_getaffinity(pthread_gettid_np(thread_), sizeof(cpu_set_t), &cpu_set) != 0) {
       assert_always();
     }
+#elif REX_PLATFORM_ORBIS
+    uint64_t mask = 0;
+    return scePthreadGetaffinity(thread_, &mask) == 0 ? mask : 0;
 #else
-    if (REX_PLATFORM_ORBIS) {
-      uint64_t mask = 0;
-      return scePthreadGetaffinity(thread_, &mask) == 0 ? mask : 0;
-    }
     if (pthread_getaffinity_np(thread_, sizeof(cpu_set_t), &cpu_set) != 0) {
       assert_always();
     }
