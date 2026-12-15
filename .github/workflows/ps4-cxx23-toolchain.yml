@@ -178,6 +178,16 @@ jobs:
           sed -i "s/'-D__BSD_VISIBLE', '-D_BSD_SOURCE',/'-D__BSD_VISIBLE', '-D_BSD_SOURCE', '-U__FreeBSD__',/" tools/ps4-kit/gpu/build-mesa.sh
           grep -q "'-U__FreeBSD__'" tools/ps4-kit/gpu/build-mesa.sh
 
+          # Seed Mesa explicitly so the Orbis-only compatibility include is applied after
+          # ps4-kit patches and before Ninja compiles src/util/log.c.
+          git clone -q --no-checkout https://gitlab.freedesktop.org/mesa/mesa.git "$PSB/src/mesa"
+          git -C "$PSB/src/mesa" fetch -q origin "refs/tags/mesa-26.0.8:refs/tags/mesa-26.0.8"
+          git -C "$PSB/src/mesa" checkout -q -b ps4-kit mesa-26.0.8
+          git -C "$PSB/src/mesa" -c user.name=ps4-kit -c user.email=ps4-kit@localhost am -q tools/ps4-kit/gpu/mesa-patches/*.patch
+          grep -q '^#include <stdarg.h>' "$PSB/src/mesa/src/util/log.c"
+          sed -i '/^#include <stdarg.h>/a #include "util/u_process.h"' "$PSB/src/mesa/src/util/log.c"
+          grep -q '^#include "util/u_process.h"' "$PSB/src/mesa/src/util/log.c"
+
           PSB="$PSB" OPENORBIS="$OO_SDK" PS4_SYSROOT="$PS4_SYSROOT" \
             PS4_MESA_BUILD="$PS4_MESA_BUILD" CLANG_VER=22 JOBS=2 \
             bash tools/ps4-kit/gpu/build-mesa.sh
