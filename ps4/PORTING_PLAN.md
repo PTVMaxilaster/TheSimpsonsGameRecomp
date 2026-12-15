@@ -289,3 +289,13 @@ This dashboard separates verified milestones from source changes that are still 
 - The previous run for commit `ae9fe8e` was cancelled by the workflow concurrency rule when the newer branch update arrived. No new successful core build is claimed.
 
 The next gate is a successful Orbis `rexcore` compile. After that, the PS4-specific input/audio/video/system backends must be implemented before integrating the Simpsons application.
+
+
+### Core build diagnostic update (2026-12-15)
+
+Run #39 reached the actual ReXGlue core compilation after successfully rebuilding the Orbis C++23 runtime, compiling the C++23 smoke executable, and configuring ReXGlue as `orbis-amd64`. The core target compiled 28 translation units before stopping in `seh_posix.cpp` because the OpenOrbis signal header's `sigaction` layout does not expose the expected `sa_sigaction` member.
+
+- Confirmed compiled before the failure: `atomic_posix.cpp`, `clock_posix.cpp`, `dynlib_posix.cpp`, `exception_handler_posix.cpp`, `mapped_memory_posix.cpp`, `filesystem_posix.cpp`, `memory_posix.cpp`, and other common core units.
+- Corrective commit: `fc7d0470884013b94cd20e0658909c146d8b6ac6`. For Orbis only, it avoids installing the incompatible POSIX signal handler; normal Linux/macOS behavior remains unchanged. This is a build-compatibility fallback, not full PS4 structured-exception support.
+- Validation for that correction is run [#40](https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49577059302), currently running at the time this note was written.
+- The project-wide estimate remains 15% until a complete `rexcore` build is confirmed. The 28 successfully compiled objects are intermediate evidence, not a completed core milestone.
