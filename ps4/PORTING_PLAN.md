@@ -180,3 +180,21 @@ Inspection of the current CMake graph confirms that Orbis support must be explic
 - `simpsons/generated/rexglue.cmake` creates `simpsons_codegen` on every non-Android platform; this needs explicit Orbis consideration once a PS4 preset/toolchain exists.
 
 Implementation sequence: (1) finish and verify the standalone C++23 Orbis smoke eboot; (2) add isolated Orbis platform identity/toolchain/preset; (3) build the smallest compatible ReXGlue core subset to expose actual API gaps; (4) add native pad/audio/video backends; (5) integrate game and content packaging. No Windows/main build files are part of this work.
+
+## C++23 Orbis smoke — verified CI milestone (2026-12-15)
+
+Run #6 completed successfully: https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49568229199
+
+The workflow successfully:
+- built static LLVM 22.1.8 `libc++` and `libc++abi` for the Orbis target;
+- compiled the C++23 smoke source using `std::expected`, `std::string`, and `std::vector`;
+- linked the native ELF and converted it to an Orbis `eboot.bin`;
+- uploaded artifact `ps4-cxx23-runtime-smoke` (artifact ID `16893344057`).
+
+The artifact archive was downloaded and its contents inspected: `out/eboot.bin` (704,000 bytes) and `work/libcxx-ps4/lib/libc++.a` (3,246,594 bytes) are present. This verifies the CI compile/link/FSELF pipeline for a small C++23 program. It does not establish that the binary boots on hardware, and it is not the Simpsons executable or a PKG.
+
+## First ReXGlue Orbis platform identity change
+
+Commit `d83fc9456a6d3df977ece53dd6fd45f0e35b1e56` adds an explicit `REXGLUE_PLATFORM_ORBIS` CMake option, enabled by default when `CMAKE_SYSTEM_NAME=Orbis`. The platform-selection logic now recognizes Orbis before the generic UNIX/Linux branch, validates x86_64, assigns `REX_PLATFORM=orbis-amd64`, and defines `REX_PLATFORM_ORBIS=1`.
+
+This is only platform identity plumbing. It has not yet been validated by configuring the complete ReXGlue project for Orbis, and it does not imply that the POSIX core, SDL3, graphics, audio, UI, or game targets are PS4-compatible. Next: add a dedicated Orbis toolchain/preset and a CI configure/build probe that isolates the smallest core target, then resolve the first concrete compile/link incompatibility. Windows `main` and the Penryn workflow remain untouched.
