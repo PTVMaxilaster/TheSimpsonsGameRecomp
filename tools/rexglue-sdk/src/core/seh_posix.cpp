@@ -30,6 +30,7 @@ int seh_filter(uint32_t /*code*/, void* /*ep*/) {
   return 0;
 }
 
+#if !REX_PLATFORM_ORBIS
 /// Signal handler for SIGSEGV/SIGBUS/SIGFPE/SIGILL
 static void signal_handler(int sig, siginfo_t* info, void* /*ucontext*/) {
   // Only handle if we're in SEH-protected code
@@ -73,6 +74,8 @@ static void signal_handler(int sig, siginfo_t* info, void* /*ucontext*/) {
   throw SehException(code, address);
 }
 
+#endif  // !REX_PLATFORM_ORBIS
+
 [[noreturn]] void seh_rethrow() {
   // Map stored code back to signal and re-raise
   uint32_t code = tls_seh_state.code;
@@ -105,6 +108,7 @@ void seh_initialize() {
     return;  // Already initialized
   }
 
+#if !REX_PLATFORM_ORBIS
   struct sigaction sa;
   sa.sa_sigaction = signal_handler;
   sigemptyset(&sa.sa_mask);
@@ -114,6 +118,7 @@ void seh_initialize() {
   sigaction(SIGBUS, &sa, nullptr);
   sigaction(SIGFPE, &sa, nullptr);
   sigaction(SIGILL, &sa, nullptr);
+#endif  // !REX_PLATFORM_ORBIS
 }
 
 bool& seh_active() {
