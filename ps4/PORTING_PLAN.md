@@ -359,3 +359,34 @@ SDK layout verification: OrbisPadData, OrbisPadVibeParam, ORBIS_PAD_PORT_TYPE_ST
 Commits: d8cc6136a714d15aff5b939e945babf01804d421 and 546735b392e244bead3e047aeddb73ba64db02c1.
 
 The compile gate has been triggered for commit 546735b (run #53, currently pending at the time of this note). This is still source/compile validation only; no DualShock 4 behavior, vibration, reconnection, or console execution has been tested on hardware.
+
+
+### Native PS4 audio backend — architecture audit (2026-12-15)
+
+The input compile gate passed in workflow run #53 (commit 546735b392e244bead3e047aeddb73ba64db02c1). The next backend audit examined the current ReXGlue audio pipeline and the PS4 audio implementation in the Skate 3 reference patch.
+
+Current Simpsons/ReXGlue audio contract:
+
+- The guest submits frames containing 6 channels x 256 samples of float audio at 48 kHz (5.1 layout).
+- `AudioSystem` owns the XMA decoder and worker thread; concrete audio systems implement `CreateDriver` / `DestroyDriver`.
+- `AudioDriver::SubmitFrame` receives a guest-memory frame pointer. The SDL driver copies the frame, queues it, converts 5.1 to stereo or 6-channel output, and returns one semaphore credit when a frame has been consumed.
+- The common `audio_system.cpp` still contains SDL3 headers and calls for thread priority, error reporting, delay/timing and Linux/Android helpers. Therefore replacing only the output driver is insufficient: Orbis must compile this common source without pulling SDL3 headers/symbols into its path.
+- `src/audio/CMakeLists.txt` currently compiles both SDL system/driver sources and links SDL3 unconditionally. This must be changed to select the PS4 backend on `REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis"`, not a generic `PS4` variable (the current project CMake does not define that variable).
+
+Reference findings from Skate 3's `patches/rexglue-sdk.patch`:
+
+- It adds a `sceAudioOut` driver and an `AudioSystem` wrapper, with a dedicated output thread.
+- It requests 48 kHz stereo float output and converts the guest's 5.1 frames using the existing `sequential_6_BE_to_interleaved_2_LE` conversion helper.
+- It uses one semaphore release per consumed guest frame to preserve the existing queue-credit contract.
+- The reference patch manually declares `sceAudioOut` functions and hardcodes several SDK enum values. These declarations/constants must be checked against the exact OpenOrbis 0.5.4 headers before reuse; the patch is a design reference, not verified drop-in code.
+- The reference CMake hunk tests `PS4`, which is not the platform variable used by this branch and must not be copied as-is.
+
+Required implementation sequence:
+
+1. Add an Orbis-specific audio driver/system and select it through the exact Orbis CMake condition; keep SDL3 unchanged for Windows/Linux/Android.
+2. Isolate SDL-only calls in `audio_system.cpp` behind platform guards or a platform-neutral helper, preserving existing behavior on desktop.
+3. Verify `sceAudioOutInit/Open/Output/Close` signatures, user ID, port type, sample format, buffer length/alignment and error handling against OpenOrbis 0.5.4 headers.
+4. Extend the existing Orbis CI compile gate to build the audio object target. Resolve FFmpeg/XMA dependency availability separately; do not disable XMA decoding or claim game audio works merely to get a backend object to compile.
+5. Hardware playback, timing, channel mapping, mute and shutdown/drain behavior remain unverified until tested on a PS4.
+
+No audio implementation has been committed yet. The current verified scope remains the Orbis `rexcore` and `rexinput` object compile gate. No full runtime, Simpsons executable, PKG or hardware playback has been produced.
