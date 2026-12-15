@@ -15,22 +15,58 @@ jobs:
   build-probe:
     name: Build minimal PS4 eboot
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout ps4-port
         uses: actions/checkout@v4
 
-      - name: Build with OpenOrbis 0.5.4
-        uses: OpenOrbis/toolchain-action@main
-        with:
-          version: v0.5.4
-          command: |
-            set -eux
-            mkdir -p out/ps4-probe
-            clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c -isysroot "$OO_PS4_TOOLCHAIN" -isystem "$OO_PS4_TOOLCHAIN/include" ps4/probe/main.c -o out/ps4-probe/main.o
-            ld.lld -m elf_x86_64 -pie --script "$OO_PS4_TOOLCHAIN/link.x" --eh-frame-hdr -L"$OO_PS4_TOOLCHAIN/lib" out/ps4-probe/main.o -lc -lkernel "$OO_PS4_TOOLCHAIN/lib/crt1.o" -o out/ps4-probe/probe.elf
-            "$OO_PS4_TOOLCHAIN/bin/linux/create-fself" -in=out/ps4-probe/probe.elf -out=out/ps4-probe/eboot.bin --eboot "eboot.bin" --paid 0x3800000000000011
-            test -s out/ps4-probe/eboot.bin
-            file out/ps4-probe/eboot.bin
+      - name: Download OpenOrbis 0.5.4
+        shell: bash
+        run: |
+          set -euxo pipefail
+          archive="$RUNNER_TEMP/toolchain-llvm-18.tar.gz"
+          curl --fail --location --retry 3 \
+            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \
+            --output "$archive"
+          echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  $archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/openorbis"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/openorbis" --strip-components=1
+          toolchain="$(find "$RUNNER_TEMP/openorbis" -name link.x -printf '%h\n' -quit)"
+          test -n "$toolchain"
+          test -x "$toolchain/bin/clang"
+          test -x "$toolchain/bin/ld.lld"
+          echo "OO_PS4_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+          echo "$toolchain/bin" >> "$GITHUB_PATH"
+          echo "$toolchain/bin/linux" >> "$GITHUB_PATH"
+          "$toolchain/bin/clang" --version
+
+      - name: Compile and link native PS4 ELF
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p out/ps4-probe
+          clang --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
+            -isysroot "$OO_PS4_TOOLCHAIN" \
+            -isystem "$OO_PS4_TOOLCHAIN/include" \
+            ps4/probe/main.c -o out/ps4-probe/main.o
+          ld.lld -m elf_x86_64 -pie --script "$OO_PS4_TOOLCHAIN/link.x" \
+            --eh-frame-hdr -L"$OO_PS4_TOOLCHAIN/lib" \
+            out/ps4-probe/main.o -lc -lkernel "$OO_PS4_TOOLCHAIN/lib/crt1.o" \
+            -o out/ps4-probe/probe.elf
+          test -s out/ps4-probe/probe.elf
+          file out/ps4-probe/probe.elf
+
+      - name: Convert to PS4 eboot
+        shell: bash
+        run: |
+          set -euxo pipefail
+          "$OO_PS4_TOOLCHAIN/bin/linux/create-fself" \
+            -in=out/ps4-probe/probe.elf \
+            -out=out/ps4-probe/eboot.bin \
+            --eboot "eboot.bin" --paid 0x3800000000000011
+          test -s out/ps4-probe/eboot.bin
+          file out/ps4-probe/eboot.bin
+          ls -lh out/ps4-probe/eboot.bin
 
       - name: Upload native eboot probe
         uses: actions/upload-artifact@v4
