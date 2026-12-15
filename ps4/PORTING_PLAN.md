@@ -390,3 +390,14 @@ Required implementation sequence:
 5. Hardware playback, timing, channel mapping, mute and shutdown/drain behavior remain unverified until tested on a PS4.
 
 No audio implementation has been committed yet. The current verified scope remains the Orbis `rexcore` and `rexinput` object compile gate. No full runtime, Simpsons executable, PKG or hardware playback has been produced.
+
+
+## Audio backend: pre-implementation audit (2026-12-15)
+
+- The Orbis compile gate now passes for `rexcore`, `rexinput`, and `rexaudio_worker` (Actions run #57, commit `bb3141f`). This validates the SDL-independent common audio worker only; it does not yet compile or run a native audio output driver.
+- ReXGlue's guest mixer submits 256 samples per frame at 48 kHz, six planar big-endian float channels (5.1). The existing conversion helper `conversion::sequential_6_BE_to_interleaved_2_LE` performs byte swapping and the established stereo fold-down.
+- OpenOrbis 0.5.4 declares `sceAudioOutInit`, `sceAudioOutOpen`, `sceAudioOutOutput`, and `sceAudioOutClose` in `<orbis/AudioOut.h>`. The system user ID is `0xFF`, main port type is `0`, float stereo format is `4`; use these SDK declarations/constants instead of Skate 3's hand-written prototypes.
+- The PS4 audio output pattern is synchronous/blocking: submit one interleaved buffer; the call blocks until the buffer is accepted/previous queued audio is drained when passed null. A dedicated output thread can therefore pace 256-sample blocks (~5.33 ms at 48 kHz), but the exact OpenOrbis call result and error paths still need handling.
+- Skate 3's reference driver is useful for channel conversion and basic port setup, but must not be copied verbatim: it hand-declares SDK APIs, ignores init errors, polls an empty queue without sleeping, ignores output errors, and has incomplete multi-client/lifecycle handling.
+- Next implementation should add a PS4 audio driver/system, link the Orbis audio library, select the PS4 factory only on Orbis, retain FFmpeg/XMA, and add a real compile gate for the full audio target. Add bounded queue/condition-variable backpressure, validate every sceAudioOut return, release one semaphore credit per consumed guest frame, and drain/close cleanly.
+- No audio hardware test has been performed; no audible output is claimed.
