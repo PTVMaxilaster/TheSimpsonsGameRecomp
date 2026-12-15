@@ -29,7 +29,7 @@ jobs:
   configure-simpsons-orbis:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/ps4-port') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'ps4-port')
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 180
     steps:
       - name: Checkout ps4-port
         uses: actions/checkout@v4
@@ -186,6 +186,25 @@ jobs:
               raise SystemExit("One or more Simpsons translation units failed to compile.")
           print("All representative Simpsons game translation units compiled successfully.")
           PY
+
+      - name: Build the complete Simpsons game ELF for Orbis
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build "$RUNNER_TEMP/simpsons-orbis" --target simpsons --parallel 2
+          test -s "$RUNNER_TEMP/simpsons-orbis/simpsons"
+          file "$RUNNER_TEMP/simpsons-orbis/simpsons"
+          llvm-readelf-22 -h "$RUNNER_TEMP/simpsons-orbis/simpsons"
+
+      - name: Upload linked PS4 game ELF
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4-simpsons-orbis-elf
+          path: |
+            ${{ runner.temp }}/simpsons-orbis/simpsons
+            ${{ runner.temp }}/simpsons-orbis/simpsons-modkit.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload PS4 game configure evidence
         uses: actions/upload-artifact@v4
