@@ -186,7 +186,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cmake --build "$RUNNER_TEMP/rexglue-ui-orbis" --target rexui --parallel 2
+          cmake --build "$RUNNER_TEMP/rexglue-ui-orbis" --target rexui rexui_ps4_entrypoint_check --parallel 2
 
       - name: Upload C++23 runtime and native smoke eboot
         uses: actions/upload-artifact@v4
