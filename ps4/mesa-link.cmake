@@ -60,9 +60,26 @@ function(simpsons_link_ps4_mesa target)
     if(NOT DEFINED ORBIS_SDK_ROOT)
         message(FATAL_ERROR "ORBIS_SDK_ROOT must be provided by orbis-llvm22.cmake")
     endif()
-    set(_ps4_zlib "${ORBIS_SDK_ROOT}/lib/libz.a")
-    if(NOT EXISTS "${_ps4_zlib}")
-        message(FATAL_ERROR "OpenOrbis zlib archive not found: ${_ps4_zlib}")
+    # ps4-kit normally supplies zlib in its prepared PS4_SYSROOT, not in
+    # the OpenOrbis SDK itself. Keep the archive explicit so CI and local
+    # builds can point at the exact cross-compiled zlib they provide.
+    if(NOT DEFINED PS4_MESA_ZLIB_LIBRARY)
+        if(DEFINED ENV{PS4_MESA_ZLIB_LIBRARY})
+            set(PS4_MESA_ZLIB_LIBRARY "$ENV{PS4_MESA_ZLIB_LIBRARY}" CACHE FILEPATH
+                "PS4 zlib archive used by Mesa's shader cache")
+        elseif(DEFINED PS4_SYSROOT)
+            set(PS4_MESA_ZLIB_LIBRARY "${PS4_SYSROOT}/lib/libz.a" CACHE FILEPATH
+                "PS4 zlib archive used by Mesa's shader cache")
+        else()
+            set(PS4_MESA_ZLIB_LIBRARY "${ORBIS_SDK_ROOT}/lib/libz.a" CACHE FILEPATH
+                "PS4 zlib archive used by Mesa's shader cache")
+        endif()
+    endif()
+    if(NOT EXISTS "${PS4_MESA_ZLIB_LIBRARY}")
+        message(FATAL_ERROR
+            "PS4 zlib archive not found: ${PS4_MESA_ZLIB_LIBRARY}. "
+            "Set PS4_MESA_ZLIB_LIBRARY to the cross-compiled libz.a "
+            "(ps4-kit uses PS4_SYSROOT/lib/libz.a).")
     endif()
 
     target_sources(${target} PRIVATE "${PS4_KIT_GPU_DIR}/ps4_vk_wsi.cpp")
