@@ -32,7 +32,12 @@
 
 #include "SDL_casefolding.h"
 
-#if defined(__SIZEOF_WCHAR_T__)
+/* Orbis exposes wchar_t as a 16-bit unsigned short in its C ABI.
+ * Clang's predefined __SIZEOF_WCHAR_T__ still describes its default 32-bit
+ * wchar_t mode, so prefer the target ABI's actual width for this platform. */
+#if defined(__ORBIS__)
+#define SDL_SIZEOF_WCHAR_T 2
+#elif defined(__SIZEOF_WCHAR_T__)
 #define SDL_SIZEOF_WCHAR_T __SIZEOF_WCHAR_T__
 #elif defined(SDL_PLATFORM_NGAGE)
 #define SDL_SIZEOF_WCHAR_T 2
