@@ -3,8 +3,8 @@
 
 namespace rex::ui {
 
-// The console has one display and no desktop window system. Vulkan presentation
-// uses VK_EXT_headless_surface; Mesa's Orbis WSI owns VideoOut scanout.
+// Platform surface descriptor only. It must not be advertised to Vulkan until a
+// real Orbis WSI/VideoOut presentation implementation replaces the old headless stub.
 class PS4DisplaySurface final : public Surface {
  public:
   PS4DisplaySurface(uint32_t width, uint32_t height) : width_(width), height_(height) {}
