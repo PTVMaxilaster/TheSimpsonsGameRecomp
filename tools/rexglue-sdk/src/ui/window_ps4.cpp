@@ -1,4 +1,5 @@
 #include <rex/ui/window_ps4.h>
+#include <mutex>
 #include <rex/logging.h>
 #include <rex/ui/surface_ps4.h>
 
