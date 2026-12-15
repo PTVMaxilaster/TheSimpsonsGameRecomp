@@ -252,3 +252,15 @@ Commits: `b132e081f972789d4f2381ff2f29fe4234f7f7c7` (thread ID) and `5cd77573730
 The core CMake source list previously added `fiber_ps4.cpp` in addition to the generic UNIX list, which also contained `fiber_posix.cpp`. Since Orbis is UNIX-like for CMake detection but cannot use the POSIX `ucontext` fiber implementation, this could compile incompatible code and/or duplicate fiber symbols. The source selection now adds exactly one backend: `fiber_ps4.cpp` for Orbis, `fiber_posix.cpp` for other UNIX targets, and the existing Android fiber implementation for Android. Windows remains unchanged.
 
 Commit: `bc08dc6250c71a30189ab29f279defa88f307956`. This fix is awaiting CI compilation; it does not yet validate the experimental PS4 assembly context switch at runtime.
+
+
+## Orbis core portability pass (December 2026)
+
+The experimental `ps4-port` branch now contains additional source-level adaptations for the ReXGlue POSIX core:
+
+- POSIX source guards in atomic, clock, dynamic-library, socket, string, threading, and SEH files accept the Orbis platform where the implementation is intended to be shared.
+- File positioning/truncation in `filesystem_posix.cpp` uses the standard `fseeko`, `ftello`, and `ftruncate` interfaces; mapped-memory and memory file operations use `ftruncate` rather than Linux-specific `ftruncate64`.
+- `clock_posix.cpp` selects `CLOCK_MONOTONIC` for Orbis and `CLOCK_MONOTONIC_RAW` for Linux/macOS.
+- The C++23 workflow now cancels superseded runs to avoid spending runner time on obsolete commits.
+
+These are compile-compatibility adaptations, not proof that all POSIX behavior is equivalent on Orbis. The Linux-specific `/proc` diagnostics/path discovery still need an Orbis implementation or a safe fallback. The POSIX exception-context handler remains deliberately excluded on Orbis because its Linux `ucontext_t::gregs` assumptions are not valid evidence for FreeBSD-derived Orbis. The core build must pass before any claim of a working ReXGlue runtime; no Simpsons game executable or installable PKG exists yet.
