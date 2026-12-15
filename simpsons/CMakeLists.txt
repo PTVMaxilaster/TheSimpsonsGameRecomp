@@ -108,6 +108,14 @@ else()
 endif()
 
 rexglue_setup_target(simpsons)
+
+# Orbis uses ps4-kit’s statically linked RADV and its VideoOut swapchain WSI.
+# Keep this scoped to the final game executable; the generic ReXGlue UI compile
+# gate intentionally does not pull in Mesa or the console presenter.
+if(REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../ps4/mesa-link.cmake")
+    simpsons_link_ps4_mesa(simpsons)
+endif()
 # Keep the public SDK headers on handwritten adapters. Propagating their include
 # paths to every recompiled function would rebuild the whole game when the kit
 # changes, even though generated code never uses it.
