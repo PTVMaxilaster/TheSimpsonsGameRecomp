@@ -30,3 +30,15 @@ Produce a native PS4 homebrew executable (`eboot.bin`) and then a GoldHEN-instal
 - A successful cross-compile is not proof that the executable will launch or that the full game will be playable.
 - Game content is not stored in this repository; the user must supply their own legally obtained game files for a complete package.
 - No PS4 code or build workflow is implemented yet. This document records the verified starting point and gates.
+
+## Initial source-level findings (2026-12-15)
+
+The bundled ReXGlue SDK has no PS4-specific backend in its current CMake source selection:
+
+- Input currently compiles the SDL3 input driver on non-Windows desktop builds; Windows additionally has XInput. A PS4 implementation must supply a `scePad` driver or a compatible SDL3 PS4 backend.
+- Audio currently compiles SDL3 audio drivers plus the NOP backend. A PS4 implementation must provide a working audio output path (for example, a dedicated `sceAudioOut` driver) and confirm FFmpeg/XMA compatibility.
+- Graphics has a Vulkan backend, but no PS4-specific presenter is declared here. The Skate 3 reference's Vulkan-to-VideoOut integration is therefore not automatically present.
+- The runtime is built as a shared library and links SDL3, while the host target also relies on ReXGlue's platform setup. The PS4 port must confirm shared-library loading/linking and replace or adapt the window/presentation layer, not just switch the compiler target.
+- The runtime source set includes OS-dependent threading, memory mapping, signals, filesystem, sockets, and timing code. These need a compatibility audit against OpenOrbis/musl and the PS4 process environment.
+
+**Immediate next engineering task:** compare the Skate 3 `rexglue-sdk.patch` against this fork's exact bundled ReXGlue source revision and identify which hunks apply cleanly, which conflict, and which are Skate-3-specific. Only after that audit should any runtime patch be applied.
