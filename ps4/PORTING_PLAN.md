@@ -346,3 +346,16 @@ Implemented in the experimental branch (compile validation pending):
 - CI workflow updated to build both `rexcore` and `rexinput`.
 
 The first CI attempts were cancelled during host-tool installation while the workflow's shell continuation was corrected. No input-backend compile result has been recorded yet. The implementation is not hardware-tested; input behavior, controller reconnection, vibration and menu keystroke behavior remain to be validated.
+
+
+### UserService lifecycle correction for native input (2026-12-15)
+
+A direct comparison against the OpenOrbis 0.5.4 SDK headers and UserService documentation found a required lifecycle step missing from the first PS4 input implementation: sceUserServiceInitialize() must run before sceUserServiceGetInitialUser(). The SDK declares sceUserServiceInitialize(void*), the already-initialized result as ORBIS_USER_SERVICE_ERROR_ALREADY_INITIALIZED, and sceUserServiceTerminate().
+
+Corrected PS4InputDriver::Setup() to initialize UserService first, accept the documented already-initialized result, obtain and validate the initial user, then initialize Pad and open that user's standard controller. The driver records whether it owns the UserService initialization and only calls sceUserServiceTerminate() when it acquired that ownership; failure paths release the service when appropriate. The destructor closes the Pad handle before terminating an owned UserService instance.
+
+SDK layout verification: OrbisPadData, OrbisPadVibeParam, ORBIS_PAD_PORT_TYPE_STANDARD, and the button masks used by the driver are present in OpenOrbis 0.5.4's orbis/_types/pad.h; scePadReadState, scePadOpen, scePadSetVibration, and scePadClose declarations match the driver calls. sceUserServiceGetInitialUser and sceUserServiceInitialize signatures also match the SDK headers.
+
+Commits: d8cc6136a714d15aff5b939e945babf01804d421 and 546735b392e244bead3e047aeddb73ba64db02c1.
+
+The compile gate has been triggered for commit 546735b (run #53, currently pending at the time of this note). This is still source/compile validation only; no DualShock 4 behavior, vibration, reconnection, or console execution has been tested on hardware.
