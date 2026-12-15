@@ -68,5 +68,8 @@ The GitHub API lookup for `orbis-ports/orbsdk` returned 404, and the org's publi
 - This is scaffolding only: Vulkan headless surface creation and the PS4 `main()`/app-loop entry point are not wired yet.
 - Added an isolated `REXGLUE_BUILD_UI_ONLY` CMake gate and CI configure/build steps for `rexui`, without pulling in unrelated runtime modules.
 - Added `VK_EXT_headless_surface` declaration, extension request/function loading, and the PS4 display case in `VulkanPresenter`; this routes presentation through Mesa's Orbis WSI rather than a second VideoOut implementation.
-- The new UI compile step has not yet produced a reported result; successful CMake compilation remains pending.
+- Added a minimal PS4 `main()` entry point and wired `rexglue_configure_target()` to select it for Orbis.
+- Excluded Orbis from the helper's GTK/huge-page Linux host setup path.
+- CI run `49591349041` (run #88) was created for this UI bring-up; it was queued when last checked. The run compiles `rexui` through the isolated UI-only CMake gate.
+- Compile/link validation and hardware presentation validation are still pending.
 - No UI, Vulkan swapchain, HDMI output, or full Simpsons target has been validated on hardware.
