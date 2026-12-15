@@ -13,6 +13,7 @@ on:
       - 'tools/rexglue-sdk/src/ui/**'
       - 'tools/rexglue-sdk/CMakeLists.txt'
       - 'tools/rexglue-sdk/include/rex/**'
+      - 'tools/rexglue-sdk/thirdparty/renderdoc/**'
       - 'ps4/probe/cxx23.cpp'
       - 'ps4/probe/videoout.c'
       - '.github/workflows/ps4-cxx23-toolchain.yml'
