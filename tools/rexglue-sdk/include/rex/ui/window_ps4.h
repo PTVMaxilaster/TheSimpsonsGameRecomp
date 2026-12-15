@@ -15,7 +15,6 @@ class PS4Window final : public Window {
   ~PS4Window() override;
 
  protected:
-  float QueryDisplayRefreshHzImpl() const override { return 60.0f; }
   bool OpenImpl() override;
   void RequestCloseImpl() override;
   std::unique_ptr<Surface> CreateSurfaceImpl(Surface::TypeFlags allowed_types) override;
