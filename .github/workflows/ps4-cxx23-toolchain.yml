@@ -114,6 +114,10 @@ jobs:
             -DLIBCXXABI_INCLUDE_TESTS=OFF \
             -DLLVM_INCLUDE_TESTS=OFF
           cmake --build "$RUNNER_TEMP/build-libcxx" --target install-cxx install-cxxabi --parallel 2
+          CONFIG_SITE="$(find "$RUNNER_TEMP/build-libcxx" -type f -name __config_site -print -quit)"
+          test -n "$CONFIG_SITE"
+          install -D "$CONFIG_SITE" "$PS4_LIBCXX/include/c++/v1/__config_site"
+          test -s "$PS4_LIBCXX/include/c++/v1/__config_site"
 
       - name: Compile C++23 PS4 smoke executable
         shell: bash
