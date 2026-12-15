@@ -70,6 +70,7 @@ The GitHub API lookup for `orbis-ports/orbsdk` returned 404, and the org's publi
 - Added `VK_EXT_headless_surface` declaration, extension request/function loading, and the PS4 display case in `VulkanPresenter`; this routes presentation through Mesa's Orbis WSI rather than a second VideoOut implementation.
 - Added a minimal PS4 `main()` entry point and wired `rexglue_configure_target()` to select it for Orbis.
 - Excluded Orbis from the helper's GTK/huge-page Linux host setup path.
-- CI run `49591349041` (run #88) was created for this UI bring-up; it was queued when last checked. The run compiles `rexui` through the isolated UI-only CMake gate.
+- CI run `49591349041` (run #88) reached the isolated `rexui` compile and failed because the bundled RenderDoc header rejected `__ORBIS__` as an unknown platform. The failure was traced to `thirdparty/renderdoc/renderdoc_app.h`.
+- Updated that header on `ps4-port` to accept `__ORBIS__`/`PS4` and use the default x86-64 calling convention. This fix is committed as `ce3bba2323a3b05fc58e4b2f64a5c5f783fcfc8a`; it still requires a fresh CI compile.
 - Compile/link validation and hardware presentation validation are still pending.
 - No UI, Vulkan swapchain, HDMI output, or full Simpsons target has been validated on hardware.
