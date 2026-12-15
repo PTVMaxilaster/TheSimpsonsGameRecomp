@@ -11,7 +11,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(generated/rexglue.cmake)
 
 if(NOT ANDROID)
-    option(SIMPSONS_MODKIT_TOOLS "Build the standalone desktop asset tools" ON)
+    if(REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis")
+        option(SIMPSONS_MODKIT_TOOLS "Build the standalone desktop asset tools" OFF)
+    else()
+        option(SIMPSONS_MODKIT_TOOLS "Build the standalone desktop asset tools" ON)
+    endif()
 endif()
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../modkit" "${CMAKE_CURRENT_BINARY_DIR}/modkit")
 
@@ -176,8 +180,15 @@ endif()
 # x86-64-v3 (AVX2/BMI2/FMA, Haswell/Zen1+) matches what releases already
 # require, so this adds no new hardware exposure. Releases also ship an
 # x86-64-v2 build for older CPUs (release.yml sets SIMPSONS_X86_MARCH).
-set(SIMPSONS_X86_MARCH "x86-64-v3" CACHE STRING
-    "x86-64 microarchitecture level to compile the game for (x86-64-v3 or x86-64-v2)")
+if(REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis")
+    # PS4's Jaguar CPU is the btver2 target. Do not inherit the desktop
+    # x86-64-v3 (AVX2/BMI2/FMA) release default on the console build.
+    set(_SIMPSONS_DEFAULT_X86_MARCH "btver2")
+else()
+    set(_SIMPSONS_DEFAULT_X86_MARCH "x86-64-v3")
+endif()
+set(SIMPSONS_X86_MARCH "${_SIMPSONS_DEFAULT_X86_MARCH}" CACHE STRING
+    "x86-64 microarchitecture level to compile the game for (PS4: btver2; desktop: x86-64-v3 or x86-64-v2)")
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU"
    AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
     target_compile_options(simpsons PRIVATE
