@@ -198,3 +198,12 @@ The artifact archive was downloaded and its contents inspected: `out/eboot.bin` 
 Commit `d83fc9456a6d3df977ece53dd6fd45f0e35b1e56` adds an explicit `REXGLUE_PLATFORM_ORBIS` CMake option, enabled by default when `CMAKE_SYSTEM_NAME=Orbis`. The platform-selection logic now recognizes Orbis before the generic UNIX/Linux branch, validates x86_64, assigns `REX_PLATFORM=orbis-amd64`, and defines `REX_PLATFORM_ORBIS=1`.
 
 This is only platform identity plumbing. It has not yet been validated by configuring the complete ReXGlue project for Orbis, and it does not imply that the POSIX core, SDL3, graphics, audio, UI, or game targets are PS4-compatible. Next: add a dedicated Orbis toolchain/preset and a CI configure/build probe that isolates the smallest core target, then resolve the first concrete compile/link incompatibility. Windows `main` and the Penryn workflow remain untouched.
+
+
+## Orbis CMake toolchain and first ReXGlue core gate (2026-12-15)
+
+Added `ps4/toolchain/orbis-llvm22.cmake`. It uses the validated LLVM 22 compiler, the OpenOrbis SDK, the freshly built static libc++ and the PS4 header overlay supplied by CI. It sets the compiler target to `x86_64-pc-freebsd12-elf` and keeps CMake's FreeBSD/POSIX behavior while requiring the explicit `REXGLUE_PLATFORM_ORBIS=ON` project option. This distinction matters: the ABI is FreeBSD-derived, but the target must not be labeled Linux.
+
+Extended `.github/workflows/ps4-cxx23-toolchain.yml` to configure the ReXGlue SDK using that toolchain and build only the `rexcore` object target, with Tracy, perf counters and tests disabled for this first isolation pass. This is the first real attempt to compile a ReXGlue production component for Orbis; it is intentionally not the whole runtime or game.
+
+The new gate has not yet been validated. Its result will expose concrete compiler/header/API incompatibilities in the POSIX core. Do not interpret successful C++23 smoke compilation as proof that ReXGlue core or the game builds. Windows `main` and the Penryn workflow remain untouched.
