@@ -172,6 +172,12 @@ jobs:
           echo "PS4_MESA_BUILD=$PS4_MESA_BUILD" >> "$GITHUB_ENV"
           echo "PS4_MESA_SRC=$PSB/src/mesa" >> "$GITHUB_ENV"
           echo "PS4_MESA_ZLIB_LIBRARY=$PS4_SYSROOT/lib/libz.a" >> "$GITHUB_ENV"
+          # The compiler target is FreeBSD-shaped, but OpenOrbis libc is not FreeBSD libc.
+          # libc++ was built with -U__FreeBSD__ so it selects its musl locale backend; make
+          # Mesa use the same ABI view or libc++ includes call unavailable *printf_l APIs.
+          sed -i "s/'-D__BSD_VISIBLE', '-D_BSD_SOURCE',/'-D__BSD_VISIBLE', '-D_BSD_SOURCE', '-U__FreeBSD__',/" tools/ps4-kit/gpu/build-mesa.sh
+          grep -q "'-U__FreeBSD__'" tools/ps4-kit/gpu/build-mesa.sh
+
           PSB="$PSB" OPENORBIS="$OO_SDK" PS4_SYSROOT="$PS4_SYSROOT" \
             PS4_MESA_BUILD="$PS4_MESA_BUILD" CLANG_VER=22 JOBS=2 \
             bash tools/ps4-kit/gpu/build-mesa.sh
