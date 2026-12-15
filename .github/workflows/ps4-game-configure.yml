@@ -1,16 +1,6 @@
 name: PS4 Simpsons game configure validation
 
 on:
-  push:
-    branches: [ps4-port]
-    paths:
-      - '.github/workflows/ps4-game-configure.yml'
-      - 'simpsons/CMakeLists.txt'
-      - 'simpsons/src/**'
-      - 'simpsons/generated/**'
-      - 'ps4/toolchain/**'
-      - 'tools/rexglue-sdk/**'
-      - 'modkit/**'
   workflow_run:
     workflows: ["PS4 C++23 toolchain bootstrap"]
     types: [completed]
@@ -27,7 +17,7 @@ permissions:
 
 jobs:
   configure-simpsons-orbis:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/ps4-port') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'ps4-port')
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'ps4-port')
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -64,14 +54,6 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ${{ runner.temp }}/runtime
 
-      - name: Download latest successful C++23 runtime artifact for push validation
-        if: github.event_name == 'push'
-        uses: actions/download-artifact@v4
-        with:
-          name: ps4-cxx23-runtime-smoke
-          run-id: 49599817417
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ${{ runner.temp }}/runtime
 
       - name: Prepare OpenOrbis SDK and libc++ sysroot
         shell: bash
@@ -90,6 +72,9 @@ jobs:
           LIBCXX_ARCHIVE="$(find "$RUNNER_TEMP/runtime" -name libc++.a -print -quit)"
           test -n "$LIBCXX_ARCHIVE"
           cp "$LIBCXX_ARCHIVE" "$RUNNER_TEMP/ps4-libcxx/lib/libc++.a"
+          LIBCXXABI_ARCHIVE="$(find "$RUNNER_TEMP/runtime" -name 'libc++abi.a' -print -quit)"
+          test -n "$LIBCXXABI_ARCHIVE"
+          cp "$LIBCXXABI_ARCHIVE" "$RUNNER_TEMP/ps4-libcxx/lib/libc++abi.a"
           LIBCXX_HEADERS="$(find "$RUNNER_TEMP/runtime" -type d -path '*/include/c++/v1' -print -quit || true)"
           if [ -z "$LIBCXX_HEADERS" ]; then
             echo "Artifact predates header publishing; retrieving the pinned LLVM libc++ headers."
@@ -105,6 +90,13 @@ jobs:
           echo "PS4_LIBCXX=$RUNNER_TEMP/ps4-libcxx" >> "$GITHUB_ENV"
           echo "PS4_FIXINC=$GITHUB_WORKSPACE/ps4/toolchain/ps4-fixinc" >> "$GITHUB_ENV"
 
+      - name: Restore incremental Simpsons/Ninja build cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/simpsons-orbis
+          key: ps4-simpsons-orbis-${{ runner.os }}-${{ hashFiles('simpsons/**', 'modkit/**', 'tools/rexglue-sdk/**', 'ps4/toolchain/**') }}
+          restore-keys: |
+            ps4-simpsons-orbis-${{ runner.os }}-
       - name: Configure the actual Simpsons game target for Orbis
         shell: bash
         run: |
