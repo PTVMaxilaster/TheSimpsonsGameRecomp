@@ -10,7 +10,7 @@ on:
       - 'tools/rexglue-sdk/src/core/threading_posix.cpp'
       - 'tools/rexglue-sdk/src/input/**'
       - 'tools/rexglue-sdk/src/audio/**'
-      - 'tools/rexglue-sdk/src/ui/CMakeLists.txt'
+      - 'tools/rexglue-sdk/src/ui/**'
       - 'tools/rexglue-sdk/CMakeLists.txt'
       - 'tools/rexglue-sdk/include/rex/**'
       - 'ps4/probe/cxx23.cpp'
@@ -166,6 +166,25 @@ jobs:
         run: |
           set -euo pipefail
           cmake --build "$RUNNER_TEMP/rexglue-orbis" --target rexcore rexinput rexaudio_orbis --parallel 2
+      - name: Configure isolated ReXGlue PS4 UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S tools/rexglue-sdk -B "$RUNNER_TEMP/rexglue-ui-orbis" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps4/toolchain/orbis-llvm22.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREXGLUE_PLATFORM_ORBIS=ON \
+            -DREXGLUE_ENABLE_TRACY=OFF \
+            -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
+            -DREXGLUE_ENABLE_TESTS=OFF \
+            -DREXGLUE_BUILD_CORE_ONLY=OFF \
+            -DREXGLUE_BUILD_UI_ONLY=ON \
+            -DREXGLUE_USE_VULKAN=ON
+      - name: Compile ReXGlue PS4 UI sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build "$RUNNER_TEMP/rexglue-ui-orbis" --target rexui --parallel 2
 
       - name: Upload C++23 runtime and native smoke eboot
         uses: actions/upload-artifact@v4
