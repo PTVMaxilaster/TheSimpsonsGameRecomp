@@ -6,7 +6,7 @@ function(simpsons_link_ps4_mesa target)
         message(FATAL_ERROR "simpsons_link_ps4_mesa is only valid for Orbis")
     endif()
 
-    set(PS4_KIT_GPU_DIR "${CMAKE_CURRENT_LIST_DIR}/../tools/ps4-kit/gpu")
+    set(PS4_KIT_GPU_DIR "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../tools/ps4-kit/gpu")
     if(NOT EXISTS "${PS4_KIT_GPU_DIR}/ps4_vk_wsi.cpp"
        OR NOT EXISTS "${PS4_KIT_GPU_DIR}/ps4_vk_wsi.h")
         message(FATAL_ERROR "The pinned ps4-kit GPU sources are missing; initialize submodules recursively")
