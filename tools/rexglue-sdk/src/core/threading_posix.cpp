@@ -32,6 +32,17 @@ static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC || REX_PLATFORM_ORBIS, "Thi
 #include <sys/types.h>
 #include <unistd.h>
 
+#if REX_PLATFORM_ORBIS
+// Orbis exports these FreeBSD-derived thread functions from libkernel.
+extern "C" {
+void pthread_set_name_np(pthread_t, const char*);
+int pthread_getname_np(pthread_t, char*, size_t);
+int pthread_getthreadid_np(void);
+int scePthreadGetaffinity(pthread_t, uint64_t*);
+int scePthreadSetaffinity(pthread_t, uint64_t);
+}
+#endif
+
 #include <rex/assert.h>
 #include <rex/chrono/chrono_steady_cast.h>
 #include <rex/logging.h>
@@ -149,7 +160,6 @@ void EnableAffinityConfiguration() {}
 uint32_t current_thread_system_id() {
 #if REX_PLATFORM_ORBIS
   // Orbis exposes the current thread ID through its FreeBSD-derived pthread API.
-  extern int pthread_getthreadid_np(void);
   return static_cast<uint32_t>(pthread_getthreadid_np());
 #else
   return static_cast<uint32_t>(syscall(SYS_gettid));
@@ -759,7 +769,10 @@ class PosixCondition<Thread> : public PosixConditionBase {
     WaitStarted();
     std::unique_lock<std::mutex> lock(state_mutex_);
     if (state_ != State::kUninitialized && state_ != State::kFinished) {
+      pthread_set_name_np(thread_, std::string(name).c_str());
+#else
       pthread_setname_np(thread_, std::string(name).c_str());
+#endif
 #if REX_PLATFORM_ANDROID
       SetAndroidPreApi26Name(name);
 #endif
@@ -777,7 +790,13 @@ class PosixCondition<Thread> : public PosixConditionBase {
   }
 #endif
 
-  uint32_t system_id() const { return static_cast<uint32_t>(thread_); }
+  uint32_t system_id() const {
+#if REX_PLATFORM_ORBIS
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(thread_));
+#else
+    return static_cast<uint32_t>(thread_);
+#endif
+  }
 
   uint64_t affinity_mask() {
     WaitStarted();
@@ -787,6 +806,10 @@ class PosixCondition<Thread> : public PosixConditionBase {
       assert_always();
     }
 #else
+    if (REX_PLATFORM_ORBIS) {
+      uint64_t mask = 0;
+      return scePthreadGetaffinity(thread_, &mask) == 0 ? mask : 0;
+    }
     if (pthread_getaffinity_np(thread_, sizeof(cpu_set_t), &cpu_set) != 0) {
       assert_always();
     }
@@ -812,6 +835,10 @@ class PosixCondition<Thread> : public PosixConditionBase {
 #if REX_PLATFORM_ANDROID
     if (sched_setaffinity(pthread_gettid_np(thread_), sizeof(cpu_set_t), &cpu_set) != 0) {
       assert_always();
+    }
+#elif REX_PLATFORM_ORBIS
+    if (scePthreadSetaffinity(thread_, mask & 0x3F ? mask & 0x3F : 0x3F) != 0) {
+      REXSYS_WARN("set_affinity_mask(0x{:X}) refused", mask);
     }
 #else
     if (pthread_setaffinity_np(thread_, sizeof(cpu_set_t), &cpu_set) != 0) {
@@ -874,6 +901,9 @@ class PosixCondition<Thread> : public PosixConditionBase {
 #if REX_PLATFORM_ANDROID
     int result = sigqueue(pthread_gettid_np(thread_),
                           GetSystemSignal(SignalType::kThreadUserCallback), value);
+#elif REX_PLATFORM_ORBIS
+    (void)value;
+    int result = pthread_kill(thread_, GetSystemSignal(SignalType::kThreadUserCallback));
 #else
     int result = pthread_sigqueue(thread_, GetSystemSignal(SignalType::kThreadUserCallback), value);
 #endif
@@ -1489,7 +1519,11 @@ void Thread::Exit(int exit_code) {
 }
 
 void set_current_thread_name(const std::string_view name) {
+#if REX_PLATFORM_ORBIS
+  pthread_set_name_np(pthread_self(), std::string(name).c_str());
+#else
   pthread_setname_np(pthread_self(), std::string(name).c_str());
+#endif
 #if REX_PLATFORM_ANDROID
   if (!android_pthread_getname_np_ && current_thread_) {
     current_thread_->condition().SetAndroidPreApi26Name(name);
