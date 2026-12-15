@@ -221,3 +221,12 @@ Added the opt-in `REXGLUE_BUILD_CORE_ONLY` configure mode to the SDK root CMake 
 While the core-only CI gate is being prepared, source inspection found that `include/rex/platform.h` still rejected all operating systems other than Windows, macOS, Android, and GNU/Linux. The CMake platform option alone was therefore insufficient: compilation of the real core would stop at the central platform header. Added explicit `__ORBIS__` / `__PS4__` detection and a default-zero `REX_PLATFORM_ORBIS` macro. The CI path filter now includes ReXGlue platform headers so future changes there rerun the gate.
 
 The POSIX source files are currently guarded for Linux/macOS in several places (notably fibers and signal-based exception handling). They are not being falsely treated as proven Orbis implementations. Once the first compile gate reports its results, these platform-specific facilities will be addressed individually with Orbis-compatible implementations or deliberate feature boundaries.
+
+
+### POSIX core gate: allow Orbis-specific compilation (2026-12-15)
+
+Source inspection found that `threading_posix.cpp` and `seh_posix.cpp` contained compile-time assertions that accepted only Linux/macOS, even though the selected Orbis toolchain is FreeBSD/POSIX-derived. Updated those guards to admit the explicit `REX_PLATFORM_ORBIS` target. This is only permission to compile the POSIX-compatible implementation; it does not certify every pthread, signal, or FreeBSD API call as compatible.
+
+The PS4 fiber path is now selected separately through `fiber_ps4.cpp`; the generic POSIX fiber implementation remains excluded by its Linux/macOS platform guard. Signal-context exception handling remains a separate unresolved issue: FreeBSD's `ucontext_t` layout differs from Linux's `gregs` layout, so the Linux signal handler must not be enabled for Orbis by simply aliasing Orbis to Linux.
+
+CI run #14 (fiber backend selection) and run #15 (fiber implementation) were still active during this work. The new POSIX guard change triggered run #16: https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49571116948 . Next step is to use its actual compiler diagnostics to resolve the next core-only blocker. No full runtime, game executable, or PKG has been produced.
