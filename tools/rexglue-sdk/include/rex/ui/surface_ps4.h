@@ -3,8 +3,8 @@
 
 namespace rex::ui {
 
-// Platform surface descriptor only. It must not be advertised to Vulkan until a
-// real Orbis WSI/VideoOut presentation implementation replaces the old headless stub.
+// The Orbis-specific Mesa WSI maps VK_EXT_headless_surface presents to VideoOut flips.
+// The standard Vulkan headless implementation alone would not produce visible output.
 class PS4DisplaySurface final : public Surface {
  public:
   PS4DisplaySurface(uint32_t width, uint32_t height) : width_(width), height_(height) {}
