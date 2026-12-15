@@ -81,11 +81,12 @@ elseif(WIN32)
         windowed_app_context_win.cpp
     )
 elseif(REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis")
-    # Do not let Orbis fall through to the GNU/Linux GTK/X11 implementation.
-    # The native PS4 window/context and VK_EXT_headless_surface integration are
-    # not implemented in this branch yet; fail clearly until that platform layer exists.
-    message(FATAL_ERROR
-        "ReXGlue Orbis UI is not implemented yet. Refusing to select GTK/X11 desktop sources.")
+    # Console UI loop and single-display surface; Mesa's Orbis WSI handles VideoOut.
+    set(REXUI_PLATFORM_SOURCES
+        surface_ps4.cpp
+        window_ps4.cpp
+        windowed_app_context_ps4.cpp
+    )
 else()
     set(REXUI_PLATFORM_SOURCES
         surface_gnulinux.cpp
@@ -166,6 +167,8 @@ elseif(WIN32)
         dwmapi
         shcore
     )
+elseif(REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis")
+    # No GTK, X11, or XI on the console.
 else()
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(GTK3 REQUIRED gtk+-3.0)
