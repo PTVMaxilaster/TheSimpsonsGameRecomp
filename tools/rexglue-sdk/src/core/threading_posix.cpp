@@ -35,7 +35,7 @@ static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC || REX_PLATFORM_ORBIS, "Thi
 #if REX_PLATFORM_ORBIS
 // Orbis exports these FreeBSD-derived thread functions from libkernel.
 extern "C" {
-void pthread_set_name_np(pthread_t, const char*);
+int pthread_set_name_np(pthread_t, const char*);
 int pthread_getname_np(pthread_t, char*, size_t);
 int pthread_getthreadid_np(void);
 int scePthreadGetaffinity(pthread_t, uint64_t*);
@@ -136,6 +136,9 @@ std::array<std::atomic<bool>, static_cast<size_t>(SignalType::k_Count)> signal_h
     {};
 
 static void signal_handler(int signal, siginfo_t* info, void* context);
+#if REX_PLATFORM_ORBIS
+static void signal_handler_orbis(int signal) { signal_handler(signal, nullptr, nullptr); }
+#endif
 
 void install_signal_handler(SignalType type) {
   bool expected = false;
@@ -144,8 +147,16 @@ void install_signal_handler(SignalType type) {
     return;
   }
   struct sigaction action{};
+#if REX_PLATFORM_ORBIS
+  // OpenOrbis exposes the one-argument BSD signal handler in sigaction; the
+  // threading callback does not consume siginfo/ucontext, so dispatch through
+  // a compatible trampoline instead of relying on SA_SIGINFO.
+  action.sa_flags = SA_RESTART;
+  action.sa_handler = signal_handler_orbis;
+#else
   action.sa_flags = SA_SIGINFO | SA_RESTART;
   action.sa_sigaction = signal_handler;
+#endif
   sigemptyset(&action.sa_mask);
   if (sigaction(GetSystemSignal(type), &action, nullptr) != 0) {
     signal_handler_installed[static_cast<size_t>(type)] = false;
