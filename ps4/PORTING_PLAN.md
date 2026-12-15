@@ -479,3 +479,9 @@ This closes the source-level factory-selection question for audio and input; it 
 5. Package the full game only after the user's legally obtained game data is supplied and the runtime launch path is validated.
 
 The FSELF artifact from run #5 remains a successful conversion milestone. No additional FSELF conversion is needed until the executable or its dependencies materially change.
+
+### Vulkan integration audit update (2026-12-15)
+
+The current CI UI gate is intentionally isolated: it configures `REXGLUE_BUILD_UI_ONLY=ON` and builds `rexui` plus the PS4 entry-point check. It does **not** configure or compile `src/graphics` and therefore does not validate the actual guest Vulkan GPU backend (`rexgraphics`). The separate core/input/audio gate also omits graphics.
+
+The source tree vendors Volk, Vulkan headers, Vulkan Memory Allocator, SPIRV-Tools, and glslang, and the ReXGlue UI/graphics CMake targets link those dependencies. The current Orbis toolchain workflow does not provision a PS4 Vulkan loader/driver or Mesa/RADV build, and there is no Mesa/RADV provisioning or package script in the repository tree. Therefore the remaining graphics work is larger than simply enabling a CMake option: first establish a compatible Orbis Vulkan loader + RADV/WSI runtime and its deployment layout, then add a compile/link gate for `rexgraphics` and a complete title link against it. Do not claim Vulkan display support is complete based only on the UI surface compile.
