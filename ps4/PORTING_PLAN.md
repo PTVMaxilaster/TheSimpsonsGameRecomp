@@ -238,3 +238,11 @@ The first core-only configure attempt did not actually receive `REXGLUE_BUILD_CO
 Corrected the command continuation in commit `b44500c1d04fd840a6784ac7de82b0aef0be3fd9`. The C++23 runtime build and native smoke `eboot.bin` had passed in the failed run; the corrected run must now validate the actual `rexcore` configure/build.
 
 Source audit also identified Linux-specific assumptions that may surface in the next compile: `threading_posix.cpp` unconditionally includes `sys/eventfd.h` and calls `syscall(SYS_gettid)`, neither of which should be presumed available in Orbis. These will be addressed only against concrete Orbis SDK/compiler diagnostics. The POSIX signal/SEH path remains experimental and is not considered runtime-safe merely because its compile-time platform guard now admits Orbis.
+
+### Orbis threading and core link cleanup (2026-12-15)
+
+A source audit found two Linux-only headers included unconditionally by `threading_posix.cpp` (`sys/eventfd.h` and `sys/syscall.h`) and a Linux-only `SYS_gettid` call in `current_thread_system_id()`. Updated the includes to remain Linux-only and selected Orbis' `pthread_getthreadid_np()` for the current thread ID, following the specific API adaptation present in the Skate 3 ReXGlue patch rather than importing that patch wholesale.
+
+The core target also inherited `pthread rt dl` link libraries from generic UNIX. Added an Orbis-specific branch to rely on the OpenOrbis toolchain's libc/libkernel instead of requesting Linux `rt` and `dl` libraries.
+
+Commits: `b132e081f972789d4f2381ff2f29fe4234f7f7c7` (thread ID) and `5cd77573730deddeeee40564139f2ac982cc2922` (Orbis link libraries). These are source-level compatibility adjustments, not yet compiler-verified; the active run 18 checked out the earlier workflow-fix commit, so it does not include these latest source changes. A subsequent CI run on the updated branch is required before claiming validation.
