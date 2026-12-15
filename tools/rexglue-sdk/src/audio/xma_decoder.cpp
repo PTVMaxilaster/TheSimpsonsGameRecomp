@@ -23,7 +23,9 @@
 #include <rex/system/thread_state.h>
 #include <rex/system/xthread.h>
 
+#if !REX_PLATFORM_ORBIS
 #include <SDL3/SDL_error.h>
+#endif
 
 extern "C" {
 #include "libavutil/log.h"
@@ -154,7 +156,11 @@ void XmaDecoder::WorkerThreadMain() {
   // menu/cutscene audio (fewer voices) was fine. Same approach as the
   // AudioSystem worker.
   if (!rex_audio_set_thread_priority()) {
+#if REX_PLATFORM_ORBIS
+    REXAPU_WARN("XMA: cannot raise decoder thread priority");
+#else
     REXAPU_WARN("XMA: cannot raise decoder thread priority: {}", SDL_GetError());
+#endif
   }
   while (worker_running_) {
     // Okay, let's loop through XMA contexts to find ones we need to decode!
