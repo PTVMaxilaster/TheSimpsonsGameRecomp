@@ -1,6 +1,8 @@
 # Narrow RADV + VideoOut integration for the Simpsons executable.
 # Mirrors ps4-kit/gpu/ps4-kit.cmake:ps4_kit_link_mesa without importing its
 # unrelated process runtime, allocator, wrappers, or global linker settings.
+# OpenOrbis uses a FreeBSD-shaped target triple, but its libc is musl-derived. The Mesa
+# cross file must undefine __FreeBSD__ for libc++ headers (the same ABI view used to build libc++).
 function(simpsons_link_ps4_mesa target)
     if(NOT REXGLUE_PLATFORM_ORBIS AND NOT CMAKE_SYSTEM_NAME STREQUAL "Orbis")
         message(FATAL_ERROR "simpsons_link_ps4_mesa is only valid for Orbis")
