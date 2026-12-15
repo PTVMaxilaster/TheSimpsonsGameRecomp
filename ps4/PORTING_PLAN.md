@@ -42,3 +42,22 @@ The bundled ReXGlue SDK has no PS4-specific backend in its current CMake source 
 - The runtime source set includes OS-dependent threading, memory mapping, signals, filesystem, sockets, and timing code. These need a compatibility audit against OpenOrbis/musl and the PS4 process environment.
 
 **Immediate next engineering task:** compare the Skate 3 `rexglue-sdk.patch` against this fork's exact bundled ReXGlue source revision and identify which hunks apply cleanly, which conflict, and which are Skate-3-specific. Only after that audit should any runtime patch be applied.
+
+## Skate 3 patch compatibility audit (2026-12-15)
+
+The reference repository's `patches/rexglue-sdk.patch` contains 62 file changes: 37 modifications and 25 new PS4-specific files. Compared against this fork's `tools/rexglue-sdk` tree:
+
+- All 37 modified-file paths exist in the bundled SDK.
+- Only 8 of those 37 files have a Git blob hash matching the patch's expected pre-patch base.
+- The other 29 modified files have different base hashes, so the patch was produced against a different ReXGlue revision. It must **not** be applied wholesale; clean application is not established and manual conflict resolution would be required.
+- The 25 PS4-specific files in the patch are additions and do not yet exist in this repository.
+- The Skate 3 patch is not a self-contained drop-in port. Its README says it was developed against the separate `mchughalex/skate3recomp` project, and describes a full PS4 layer (memory/fault handling, fibers, threading, UI/video output, audio, pad input, Vulkan headless surface, and PS4-specific build/runtime support).
+
+This is a useful implementation reference, not a compatible patch set. The safe path is to port the 25 new PS4 files and the relevant logic from the 29 changed files selectively, adapting each to the current ReXGlue 0.8.0 source. The first code changes should be small, reviewable commits in this branch, with a dedicated CI build that does not alter Windows workflows.
+
+## Hardware / compatibility implications
+
+- The PS4 target must be compiled for the PS4 Jaguar CPU (the reference uses `-march=btver2`), not for the user's Q9550 PC.
+- The reference's reported real-console testing is on GoldHEN firmware 9.00; the user's firmware 14.02 is not validated by that report.
+- The reference toolchain includes OpenOrbis 0.5.4, an orbis-ports bundle with Mesa RADV/Vulkan, and a separately built LLVM 22 libc++/libc++abi. It is not merely an OpenOrbis SDK compile flag.
+- The Simpsons port will need its own native boot validation and then full runtime integration. No existing Skate 3 performance figures or firmware claims are transferable to Simpsons.
