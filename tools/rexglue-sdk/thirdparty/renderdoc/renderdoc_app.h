@@ -30,7 +30,8 @@
 
 #if defined(WIN32) || defined(_WIN32)
 	#define RENDERDOC_CC __cdecl
-#elif defined(__linux__)
+#elif defined(__linux__) || defined(__ORBIS__) || defined(PS4)
+	// Orbis uses the platform default x86-64 calling convention.
 	#define RENDERDOC_CC
 #else
 	#error "Unknown platform"
