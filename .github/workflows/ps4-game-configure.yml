@@ -99,6 +99,7 @@ jobs:
             test -f "$LIBCXX_HEADERS/__config"
           fi
           cp -a "$LIBCXX_HEADERS" "$RUNNER_TEMP/ps4-libcxx/include/c++/v1"
+          test -s "$RUNNER_TEMP/ps4-libcxx/include/c++/v1/__config_site"
           echo "OO_SDK=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "OO_PS4_TOOLCHAIN=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "PS4_LIBCXX=$RUNNER_TEMP/ps4-libcxx" >> "$GITHUB_ENV"
