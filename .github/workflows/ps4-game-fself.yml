@@ -28,7 +28,10 @@ jobs:
       - name: Restore the already-built Orbis runtime library
         uses: actions/cache/restore@v4
         with:
-          path: tools/rexglue-sdk/out/orbis-amd64
+          path: |
+            ${{ runner.temp }}/simpsons-orbis
+            ${{ github.workspace }}/tools/rexglue-sdk/out/orbis-amd64
+            ${{ runner.temp }}/ccache
           key: ps4-simpsons-orbis-${{ runner.os }}-fself-runtime
           restore-keys: |
             ps4-simpsons-orbis-${{ runner.os }}-
