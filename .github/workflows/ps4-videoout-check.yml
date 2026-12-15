@@ -1,0 +1,76 @@
+name: PS4 VideoOut independent validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ps4-port]
+    paths:
+      - 'ps4/probe/videoout.c'
+      - 'ps4/toolchain/**'
+      - '.github/workflows/ps4-videoout-check.yml'
+
+concurrency:
+  group: ps4-videoout-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  videoout-abi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout ps4-port
+        uses: actions/checkout@v4
+
+      - name: Install Clang 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl xz-utils
+          curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          sudo bash "$RUNNER_TEMP/llvm.sh" 22
+          sudo apt-get install -y clang-22 lld-22
+
+      - name: Download and verify OpenOrbis SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/oo" "$RUNNER_TEMP/out"
+          curl -fL --retry 3 \
+            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \
+            -o "$RUNNER_TEMP/openorbis.tar.gz"
+          echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  $RUNNER_TEMP/openorbis.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/openorbis.tar.gz" -C "$RUNNER_TEMP/oo"
+          LINK_SCRIPT="$(find "$RUNNER_TEMP/oo" -name link.x -print -quit)"
+          test -n "$LINK_SCRIPT"
+          SDK_ROOT="$(dirname "$LINK_SCRIPT")"
+          test -f "$SDK_ROOT/lib/crt1.o"
+          echo "OO_SDK=$SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Compile and link VideoOut ABI probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          clang-22 --target=x86_64-pc-freebsd12-elf -march=btver2 -fPIC -funwind-tables \
+            -D__PS4__ -DPS4 -D__ORBIS__ -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ \
+            -isysroot "$OO_SDK" -isystem "$OO_SDK/include" \
+            -c ps4/probe/videoout.c -o "$RUNNER_TEMP/out/videoout.o"
+          ld.lld-22 -m elf_x86_64 -pie --script "$OO_SDK/link.x" --eh-frame-hdr \
+            -L"$OO_SDK/lib" "$RUNNER_TEMP/out/videoout.o" \
+            -lc -lkernel -lSceVideoOut "$OO_SDK/lib/crt1.o" \
+            -o "$RUNNER_TEMP/out/videoout.elf"
+          "$OO_SDK/bin/linux/create-fself" -in="$RUNNER_TEMP/out/videoout.elf" \
+            -out="$RUNNER_TEMP/out/videoout-eboot.bin" --eboot "eboot.bin" --paid 0x3800000000000011
+          test -s "$RUNNER_TEMP/out/videoout-eboot.bin"
+          ls -lh "$RUNNER_TEMP/out/videoout-eboot.bin"
+
+      - name: Upload VideoOut probe
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4-videoout-abi-probe
+          path: ${{ runner.temp }}/out/videoout-eboot.bin
+          if-no-files-found: error
+          retention-days: 14
