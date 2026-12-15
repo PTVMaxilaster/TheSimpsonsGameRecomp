@@ -139,7 +139,7 @@ jobs:
             -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
             -DREXGLUE_ENABLE_TESTS=OFF \
             -DREXGLUE_BUILD_CORE_ONLY=ON \
-            -DREXGLUE_BUILD_INPUT_ONLY=ON \\
+            -DREXGLUE_BUILD_INPUT_ONLY=ON \
             -DREXGLUE_BUILD_AUDIO_WORKER_ONLY=ON
       - name: Build ReXGlue core, Orbis input and audio worker
         # Compile-only gates for scePad and the SDL-independent audio worker; no hardware test is implied.
