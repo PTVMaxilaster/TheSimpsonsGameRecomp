@@ -8,6 +8,7 @@ on:
       - 'ps4/toolchain/**'
       - 'tools/rexglue-sdk/CMakeLists.txt'
       - 'tools/rexglue-sdk/src/core/**'
+      - 'tools/rexglue-sdk/src/core/threading_posix.cpp'
       - 'tools/rexglue-sdk/include/rex/**'
       - 'ps4/probe/cxx23.cpp'
       - '.github/workflows/ps4-cxx23-toolchain.yml'
