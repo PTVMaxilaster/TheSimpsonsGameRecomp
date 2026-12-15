@@ -6,6 +6,8 @@ on:
     branches: [ps4-port]
     paths:
       - 'ps4/toolchain/**'
+      - 'tools/rexglue-sdk/CMakeLists.txt'
+      - 'tools/rexglue-sdk/src/core/**'
       - 'ps4/probe/cxx23.cpp'
       - '.github/workflows/ps4-cxx23-toolchain.yml'
 
@@ -116,6 +118,23 @@ jobs:
             -out="$RUNNER_TEMP/out/eboot.bin" --eboot "eboot.bin" --paid 0x3800000000000011
           test -s "$RUNNER_TEMP/out/eboot.bin"
           test -s "$PS4_LIBCXX/lib/libc++.a"
+
+      - name: Configure ReXGlue for Orbis
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S tools/rexglue-sdk -B "$RUNNER_TEMP/rexglue-orbis" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps4/toolchain/orbis-llvm22.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREXGLUE_PLATFORM_ORBIS=ON \
+            -DREXGLUE_ENABLE_TRACY=OFF \
+            -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
+            -DREXGLUE_ENABLE_TESTS=OFF
+      - name: Build ReXGlue core object target
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build "$RUNNER_TEMP/rexglue-orbis" --target rexcore --parallel 2
 
       - name: Upload C++23 runtime and native smoke eboot
         uses: actions/upload-artifact@v4
