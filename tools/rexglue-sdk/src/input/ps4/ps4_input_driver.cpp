@@ -42,6 +42,11 @@ PS4InputDriver::PS4InputDriver(rex::ui::Window* window, size_t window_z_order)
 PS4InputDriver::~PS4InputDriver() {
   if (handle_ >= 0) {
     scePadClose(handle_);
+    handle_ = -1;
+  }
+  if (owns_user_service_) {
+    sceUserServiceTerminate();
+    owns_user_service_ = false;
   }
 }
 
@@ -52,18 +57,39 @@ std::vector<InputDevice> PS4InputDriver::GetDevices() {
 }
 
 X_STATUS PS4InputDriver::Setup() {
-  const int32_t init_result = scePadInit();
-  if (init_result != 0) {
-    REXLOG_ERROR("PS4InputDriver: scePadInit failed: 0x{:08X}",
-                 static_cast<uint32_t>(init_result));
+  // UserService must be initialized before querying the foreground user.
+  // It may already belong to another runtime component; only terminate it
+  // when this driver successfully initialized it.
+  const int32_t user_init_result = sceUserServiceInitialize(nullptr);
+  if (user_init_result == 0) {
+    owns_user_service_ = true;
+  } else if (static_cast<uint32_t>(user_init_result) !=
+             ORBIS_USER_SERVICE_ERROR_ALREADY_INITIALIZED) {
+    REXLOG_ERROR("PS4InputDriver: sceUserServiceInitialize failed: 0x{:08X}",
+                 static_cast<uint32_t>(user_init_result));
     return X_STATUS_UNSUCCESSFUL;
   }
 
   int32_t user_id = -1;
   const int32_t user_result = sceUserServiceGetInitialUser(&user_id);
-  if (user_result != 0) {
+  if (user_result != 0 || user_id < 0) {
     REXLOG_ERROR("PS4InputDriver: no initial PS4 user (0x{:08X})",
                  static_cast<uint32_t>(user_result));
+    if (owns_user_service_) {
+      sceUserServiceTerminate();
+      owns_user_service_ = false;
+    }
+    return X_STATUS_UNSUCCESSFUL;
+  }
+
+  const int32_t pad_init_result = scePadInit();
+  if (pad_init_result != 0) {
+    REXLOG_ERROR("PS4InputDriver: scePadInit failed: 0x{:08X}",
+                 static_cast<uint32_t>(pad_init_result));
+    if (owns_user_service_) {
+      sceUserServiceTerminate();
+      owns_user_service_ = false;
+    }
     return X_STATUS_UNSUCCESSFUL;
   }
 
@@ -71,6 +97,10 @@ X_STATUS PS4InputDriver::Setup() {
   if (handle_ < 0) {
     REXLOG_ERROR("PS4InputDriver: scePadOpen failed: 0x{:08X}",
                  static_cast<uint32_t>(handle_));
+    if (owns_user_service_) {
+      sceUserServiceTerminate();
+      owns_user_service_ = false;
+    }
     return X_STATUS_UNSUCCESSFUL;
   }
 
