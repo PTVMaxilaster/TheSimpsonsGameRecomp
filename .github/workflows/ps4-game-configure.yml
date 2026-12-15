@@ -1,14 +1,14 @@
 name: PS4 Simpsons game configure validation
 
 on:
-  workflow_run:
-    workflows: ["PS4 C++23 toolchain bootstrap"]
-    types: [completed]
+  push:
     branches: [ps4-port]
+    paths:
+      - '.github/workflows/ps4-game-configure.yml'
   workflow_dispatch:
 
 concurrency:
-  group: ps4-game-configure-${{ github.event.workflow_run.head_branch || github.ref }}
+  group: ps4-game-configure-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   configure-simpsons-orbis:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'ps4-port' && github.event.workflow_run.head_sha == 'f6eb3e50f674fe9c04b7303a9a68b8aba9f0007e')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -36,24 +36,13 @@ jobs:
           sudo bash "$RUNNER_TEMP/llvm.sh" 22
           sudo apt-get install -y clang-22 lld-22 llvm-22
 
-      - name: Download matching C++23 runtime artifact
-        if: github.event_name == 'workflow_run' || github.event_name == 'push'
+      - name: Download successful C++23 runtime artifact
         uses: actions/download-artifact@v4
         with:
           name: ps4-cxx23-runtime-smoke
-          run-id: ${{ github.event.workflow_run.id || 49628687232 }}
+          run-id: 49644379685
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ${{ runner.temp }}/runtime
-
-      - name: Download pinned C++23 runtime artifact for manual run
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/download-artifact@v4
-        with:
-          name: ps4-cxx23-runtime-smoke
-          run-id: 49595725235
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ${{ runner.temp }}/runtime
-
 
       - name: Prepare OpenOrbis SDK and libc++ sysroot
         shell: bash
