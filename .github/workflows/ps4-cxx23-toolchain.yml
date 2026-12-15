@@ -151,7 +151,7 @@ jobs:
           export PS4_MESA_BUILD="$PSB/build/mesa"
           export CLANG_VER=22
           export JOBS=2
-          mkdir -p "$PS4_SYSROOT/include/c++/v1" "$PS4_SYSROOT/lib"
+          mkdir -p "$PSB/src" "$PSB/build" "$PS4_SYSROOT/include/c++/v1" "$PS4_SYSROOT/lib"
           cp -a "$PS4_LIBCXX/include/c++/v1/." "$PS4_SYSROOT/include/c++/v1/"
           cp "$PS4_LIBCXX/lib/libc++.a" "$PS4_LIBCXX/lib/libc++abi.a" "$PS4_SYSROOT/lib/"
           bash tools/ps4-kit/toolchain/prepare-sysroot.sh
