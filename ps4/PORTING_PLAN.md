@@ -207,3 +207,10 @@ Added `ps4/toolchain/orbis-llvm22.cmake`. It uses the validated LLVM 22 compiler
 Extended `.github/workflows/ps4-cxx23-toolchain.yml` to configure the ReXGlue SDK using that toolchain and build only the `rexcore` object target, with Tracy, perf counters and tests disabled for this first isolation pass. This is the first real attempt to compile a ReXGlue production component for Orbis; it is intentionally not the whole runtime or game.
 
 The new gate has not yet been validated. Its result will expose concrete compiler/header/API incompatibilities in the POSIX core. Do not interpret successful C++23 smoke compilation as proof that ReXGlue core or the game builds. Windows `main` and the Penryn workflow remain untouched.
+
+
+### First ReXGlue configure failure and isolation fix (2026-12-15)
+
+Run #8 completed the OpenOrbis SDK bootstrap, LLVM 22/libc++ build, and C++23 native smoke compile/link. The ReXGlue configure then stopped in `src/ui/CMakeLists.txt` because the generic FreeBSD/POSIX UI branch requires desktop GTK3 (`gtk+-3.0`), which is not part of the Orbis SDK. This is an expected platform-selection gap, not a compiler or libc++ failure.
+
+Added the opt-in `REXGLUE_BUILD_CORE_ONLY` configure mode to the SDK root CMake file. It keeps the real `rexcore` target and vendored dependency setup, but skips filesystem/UI/input/audio/graphics/system/kernel/codegen/game modules for this first core gate. CI now passes `-DREXGLUE_BUILD_CORE_ONLY=ON`. This does not disable those components in normal builds; the default remains OFF. The next CI run will test whether the core itself configures and compiles for Orbis.
