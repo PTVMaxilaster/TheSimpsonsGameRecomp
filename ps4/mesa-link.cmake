@@ -1,0 +1,81 @@
+# Narrow RADV + VideoOut integration for the Simpsons executable.
+# Mirrors ps4-kit/gpu/ps4-kit.cmake:ps4_kit_link_mesa without importing its
+# unrelated process runtime, allocator, wrappers, or global linker settings.
+function(simpsons_link_ps4_mesa target)
+    if(NOT REXGLUE_PLATFORM_ORBIS AND NOT CMAKE_SYSTEM_NAME STREQUAL "Orbis")
+        message(FATAL_ERROR "simpsons_link_ps4_mesa is only valid for Orbis")
+    endif()
+
+    set(PS4_KIT_GPU_DIR "${CMAKE_CURRENT_LIST_DIR}/../tools/ps4-kit/gpu")
+    if(NOT EXISTS "${PS4_KIT_GPU_DIR}/ps4_vk_wsi.cpp"
+       OR NOT EXISTS "${PS4_KIT_GPU_DIR}/ps4_vk_wsi.h")
+        message(FATAL_ERROR "The pinned ps4-kit GPU sources are missing; initialize submodules recursively")
+    endif()
+
+    if(NOT DEFINED PS4_MESA_BUILD)
+        if(DEFINED ENV{PS4_MESA_BUILD})
+            set(PS4_MESA_BUILD "$ENV{PS4_MESA_BUILD}" CACHE PATH "PS4 Mesa static library directory")
+        else()
+            set(PS4_MESA_BUILD "${CMAKE_BINARY_DIR}/ps4-kit-build/build/mesa" CACHE PATH
+                "PS4 Mesa static library directory")
+        endif()
+    endif()
+    if(NOT DEFINED PS4_MESA_SRC)
+        set(PS4_MESA_SRC "${CMAKE_BINARY_DIR}/ps4-kit-build/src/mesa" CACHE PATH
+            "PS4 Mesa source tree (Vulkan headers)")
+    endif()
+
+    set(_ps4_mesa_archives
+        src/amd/vulkan/libvulkan_radeon.a
+        src/amd/common/libamd_common.a
+        src/amd/compiler/libaco.a
+        src/amd/addrlib/libaddrlib.a
+        src/vulkan/util/libvulkan_util.a
+        src/compiler/spirv/libvtn.a
+        src/compiler/nir/libnir.a
+        src/compiler/libcompiler.a
+        src/util/libxmlconfig.a
+        src/util/libmesa_util.a
+        src/util/libmesa_util_simd.a
+        src/util/libmesa_util_clflush.a
+        src/util/libmesa_util_clflushopt.a
+        src/util/libparson.a
+        src/util/blake3/libblake3.a
+        src/c11/impl/libmesa_util_c11.a
+    )
+    set(_ps4_mesa_libraries)
+    foreach(_archive IN LISTS _ps4_mesa_archives)
+        if(NOT EXISTS "${PS4_MESA_BUILD}/${_archive}")
+            message(FATAL_ERROR
+                "Missing PS4 Mesa archive: ${PS4_MESA_BUILD}/${_archive}. "
+                "Build the pinned ps4-kit Mesa 26.0.8 RADV libraries first.")
+        endif()
+        list(APPEND _ps4_mesa_libraries "${PS4_MESA_BUILD}/${_archive}")
+    endforeach()
+
+    if(NOT EXISTS "${PS4_MESA_SRC}/include/vulkan/vulkan.h")
+        message(FATAL_ERROR "Missing Mesa Vulkan headers under ${PS4_MESA_SRC}/include")
+    endif()
+
+    if(NOT DEFINED ORBIS_SDK_ROOT)
+        message(FATAL_ERROR "ORBIS_SDK_ROOT must be provided by orbis-llvm22.cmake")
+    endif()
+    set(_ps4_zlib "${ORBIS_SDK_ROOT}/lib/libz.a")
+    if(NOT EXISTS "${_ps4_zlib}")
+        message(FATAL_ERROR "OpenOrbis zlib archive not found: ${_ps4_zlib}")
+    endif()
+
+    target_sources(${target} PRIVATE "${PS4_KIT_GPU_DIR}/ps4_vk_wsi.cpp")
+    target_include_directories(${target} PRIVATE
+        "${PS4_KIT_GPU_DIR}"
+        "${PS4_MESA_SRC}/include"
+    )
+    # RADV's dispatch tables use weak entry points; whole-archive is required
+    # or the statically linked ICD can silently expose null function pointers.
+    target_link_libraries(${target} PRIVATE
+        --whole-archive ${_ps4_mesa_libraries} --no-whole-archive
+        "${_ps4_zlib}"
+        -lSceVideoOut
+        -lSceSystemService
+    )
+endfunction()
