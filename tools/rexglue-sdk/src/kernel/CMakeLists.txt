@@ -66,4 +66,13 @@ set(REXKERNEL_SOURCES
 list(TRANSFORM REXKERNEL_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
 target_sources(rexruntime PRIVATE ${REXKERNEL_SOURCES})
 
-target_link_libraries(rexruntime PRIVATE o1heap rexcore rexfilesystem rexgraphics rexui rexaudio rexinput imgui)
+# The Orbis audio backend is an OBJECT library named rexaudio_orbis;
+# desktop platforms retain the historical rexaudio target. Link the actual
+# target so CMake contributes its object files instead of emitting -lrexaudio.
+if(TARGET rexaudio_orbis)
+    target_link_libraries(rexruntime PRIVATE
+        o1heap rexcore rexfilesystem rexgraphics rexui rexaudio_orbis rexinput imgui)
+else()
+    target_link_libraries(rexruntime PRIVATE
+        o1heap rexcore rexfilesystem rexgraphics rexui rexaudio rexinput imgui)
+endif()
