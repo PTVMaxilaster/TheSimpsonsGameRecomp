@@ -23,7 +23,7 @@
 #include <rex/system/thread_state.h>
 #include <rex/system/xthread.h>
 
-#if !REX_PLATFORM_ORBIS
+#if !defined(__ORBIS__) && !defined(__PS4__)
 #include <SDL3/SDL_error.h>
 #endif
 
@@ -156,7 +156,7 @@ void XmaDecoder::WorkerThreadMain() {
   // menu/cutscene audio (fewer voices) was fine. Same approach as the
   // AudioSystem worker.
   if (!rex_audio_set_thread_priority()) {
-#if REX_PLATFORM_ORBIS
+#if defined(__ORBIS__) || defined(__PS4__)
     REXAPU_WARN("XMA: cannot raise decoder thread priority");
 #else
     REXAPU_WARN("XMA: cannot raise decoder thread priority: {}", SDL_GetError());
