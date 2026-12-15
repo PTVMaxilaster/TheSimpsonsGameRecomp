@@ -81,7 +81,7 @@ elseif(WIN32)
         windowed_app_context_win.cpp
     )
 elseif(REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis")
-    # Console UI loop and single-display surface; Mesa's Orbis WSI handles VideoOut.
+    # Console UI loop and surface abstraction. A native VideoOut presenter is still required.
     set(REXUI_PLATFORM_SOURCES
         surface_ps4.cpp
         window_ps4.cpp
