@@ -274,12 +274,12 @@ This dashboard separates verified milestones from source changes that are still 
 |---|---:|---|
 | CI toolchain and native C probe | 100% | OpenOrbis CI produced a native-format probe `eboot.bin`; console launch not tested. |
 | Modern C++23 runtime bootstrap | 100% | LLVM 22 libc++/libc++abi and a C++23 smoke `eboot.bin` built and artifact inspected. Hardware launch not tested. |
-| ReXGlue Orbis core | 20% | Platform selection and several portability adaptations committed; no successful complete `rexcore` build yet. |
+| ReXGlue Orbis core | 100% (compile gate) | Run #44 built all 38 `rexcore` objects successfully; runtime behavior and full runtime modules remain unvalidated. |
 | PS4 runtime backends (pad, audio, video/Vulkan, system) | 0% | Dedicated implementations and integration remain. |
 | Simpsons game integration | 0% | No native Simpsons game target or game executable built. |
 | PKG packaging and console validation | 0% | No Simpsons PKG; no firmware 14.02 launch/playability test. |
 
-**Overall project estimate: approximately 15% complete / 85% remaining.** This is a conservative stage-weighted estimate: the CI foundations are real and verified, but the core runtime, game, package, and console test are still outstanding. The minimal probe and C++23 smoke are engineering tests, not playable-game milestones.
+**Overall project estimate: approximately 20% complete / 80% remaining.** This is a conservative stage-weighted estimate: the CI foundations are real and verified, but the core runtime, game, package, and console test are still outstanding. The minimal probe and C++23 smoke are engineering tests, not playable-game milestones.
 
 ### Latest active validation
 
@@ -288,7 +288,7 @@ This dashboard separates verified milestones from source changes that are still 
 - At the latest status check, run #39 was still installing host build tools; it had not yet configured or compiled `rexcore`.
 - The previous run for commit `ae9fe8e` was cancelled by the workflow concurrency rule when the newer branch update arrived. No new successful core build is claimed.
 
-The next gate is a successful Orbis `rexcore` compile. After that, the PS4-specific input/audio/video/system backends must be implemented before integrating the Simpsons application.
+The `rexcore` compile gate has now passed in run #44. Next, implement and compile the PS4-specific input/audio/video/system backends before integrating the Simpsons application.
 
 
 ### Core build diagnostic update (2026-12-15)
@@ -299,3 +299,19 @@ Run #39 reached the actual ReXGlue core compilation after successfully rebuildin
 - Corrective commit: `fc7d0470884013b94cd20e0658909c146d8b6ac6`. For Orbis only, it avoids installing the incompatible POSIX signal handler; normal Linux/macOS behavior remains unchanged. This is a build-compatibility fallback, not full PS4 structured-exception support.
 - Validation for that correction is run [#40](https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49577059302), currently running at the time this note was written.
 - The project-wide estimate remains 15% until a complete `rexcore` build is confirmed. The 28 successfully compiled objects are intermediate evidence, not a completed core milestone.
+
+
+### ReXGlue Orbis core — first complete compile success (2026-12-15)
+
+Run #44 succeeded: https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49579272448
+
+- Commit: `7cfa52717b54ce02add6b741881528fa94dbbfa7`.
+- LLVM 22.1.8 static `libc++` and `libc++abi` built successfully for Orbis.
+- The C++23 smoke executable compiled, linked, and converted to native `eboot.bin`.
+- CMake configured ReXGlue as `orbis-amd64`.
+- All 38 `rexcore` object compilation steps completed, including `fiber_ps4.cpp` and `threading_posix.cpp`.
+- Artifact `ps4-cxx23-runtime-smoke` (ID `16897844171`) was downloaded and inspected. It contains `out/eboot.bin` (704,000 bytes) and `work/libcxx-ps4/lib/libc++.a` (3,246,594 bytes).
+
+This is the first successful complete compile of the isolated ReXGlue core target for Orbis. It does not link the full ReXGlue runtime, does not compile Simpsons game code, and does not establish runtime correctness or console boot. Warnings remain for unused parameters/functions and a redundant lambda capture; no compiler errors blocked the target.
+
+**Next engineering gate:** add PS4-native input (`scePad`) and system/runtime integration, then tackle audio (`sceAudioOut`) and video/Vulkan presentation. The generic desktop UI/SDL path must not be enabled on Orbis. Keep each backend isolated and compile-checked.
