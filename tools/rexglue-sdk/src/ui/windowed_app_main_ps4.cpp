@@ -5,6 +5,8 @@
 #include <string>
 #include <utility>
 
+#include <orbis/libkernel.h>
+
 #include <rex/cvar.h>
 #include <rex/logging.h>
 #include <rex/ui/windowed_app.h>
@@ -43,5 +45,13 @@ extern "C" int main(int argc, char** argv) {
   }
 
   rex::ShutdownLogging();
+
+  // Returning from main() is reported by the PS4 runtime as CE-34878-0.
+  // Keep the title alive after orderly shutdown; the user closes it with
+  // the PS button, matching the Orbis platform's normal title lifecycle.
+  for (;;) {
+    sceKernelUsleep(5 * 1000 * 1000);
+  }
+
   return result;
 }
