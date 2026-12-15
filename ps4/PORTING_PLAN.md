@@ -149,3 +149,13 @@ Added an isolated workflow and inputs under `ps4/toolchain/`:
 - `.github/workflows/ps4-cxx23-toolchain.yml`: downloads the pinned OpenOrbis 0.5.4 SDK, checks its SHA-256, fetches LLVM 22.1.8 source, builds static libc++/libc++abi for the Orbis musl environment, then links and converts the C++23 smoke test to a native `eboot.bin`. It publishes the runtime library and smoke eboot as an artifact.
 
 This is an initial CI implementation, not yet a verified C++23 build. Its first Actions run will determine whether the LLVM runtime configuration and SDK integration need adjustment. It is deliberately separate from the successful C probe and all Windows workflows.
+
+## C++23 runtime bootstrap — current CI diagnosis (2026-12-15)
+
+The fourth C++23 workflow run (`49566877904`, commit `e104d0341b5d7e3e07d557d000dd0d1b5233de89`) completed the static `libc++` and `libc++abi` build successfully. The next step, compiling `ps4/probe/cxx23.cpp`, failed because LLVM libc++ selected its Linux locale support but the OpenOrbis headers did not expose GNU locale extensions used by that support layer. The diagnostic included missing `locale_t`, `uselocale`, `vasprintf`, and locale mask constants.
+
+Correction committed as `fe3e5d3e2ed538cf5af1599fdd785994533bb71a`: define `_GNU_SOURCE` (alongside `_BSD_SOURCE`) consistently for the libc++ build and the C++23 smoke compilation. This should expose the musl locale declarations expected by libc++'s Orbis/Linux locale compatibility path; it is a targeted hypothesis to be confirmed by the next CI run, not yet a verified fix.
+
+Run #5: https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49567640622. At the time of this update it has started but has not yet reached the compile step.
+
+The C++23 runtime is therefore **partially validated**: static libc++/libc++abi build succeeds for the Orbis target, but the C++23 smoke executable and its `eboot.bin` are not yet verified. No Simpsons game binary or PKG exists at this milestone.
