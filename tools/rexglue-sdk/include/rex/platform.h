@@ -40,6 +40,7 @@
 #define REX_PLATFORM_LINUX 1
 #elif defined(__ORBIS__) || defined(__PS4__)
 #define REX_PLATFORM_ORBIS 1
+#define REX_PLATFORM_PS4 1
 #else
 #error Unsupported target OS.
 #endif
@@ -63,6 +64,9 @@
 #endif
 #ifndef REX_PLATFORM_ORBIS
 #define REX_PLATFORM_ORBIS 0
+#endif
+#ifndef REX_PLATFORM_PS4
+#define REX_PLATFORM_PS4 0
 #endif
 
 #if defined(__clang__)
