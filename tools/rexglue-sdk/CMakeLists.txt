@@ -275,6 +275,10 @@ add_subdirectory(src/core)
 # rexcore and its vendored dependencies, avoiding unrelated desktop UI/media
 # backends until their native Orbis replacements are implemented.
 option(REXGLUE_BUILD_CORE_ONLY "Configure only rexcore and third-party dependencies" OFF)
+option(REXGLUE_BUILD_INPUT_ONLY "Also build the native input module while keeping other runtime modules disabled" OFF)
+if(REXGLUE_BUILD_INPUT_ONLY AND NOT (REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis"))
+    message(FATAL_ERROR "REXGLUE_BUILD_INPUT_ONLY is currently reserved for the Orbis bring-up target")
+endif()
 if(NOT REXGLUE_BUILD_CORE_ONLY)
     add_subdirectory(src/filesystem)
     add_subdirectory(src/ui)
@@ -287,6 +291,8 @@ if(NOT REXGLUE_BUILD_CORE_ONLY)
         add_subdirectory(src/codegen)
         add_subdirectory(src/rexglue)
     endif()
+elseif(REXGLUE_BUILD_INPUT_ONLY)
+    add_subdirectory(src/input)
 endif()
 
 # Add tests subdirectory if tests are enabled
