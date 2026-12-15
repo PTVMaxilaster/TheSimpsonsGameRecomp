@@ -24,8 +24,10 @@ static_assert(REX_PLATFORM_LINUX || REX_PLATFORM_MAC || REX_PLATFORM_ORBIS, "Thi
 
 #include <pthread.h>
 #include <semaphore.h>
+#if REX_PLATFORM_LINUX && !REX_PLATFORM_ORBIS
 #include <sys/eventfd.h>
 #include <sys/syscall.h>
+#endif
 #include <sys/time.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -145,7 +147,13 @@ void EnableAffinityConfiguration() {}
 // uint64_t ticks() { return mach_absolute_time(); }
 
 uint32_t current_thread_system_id() {
+#if REX_PLATFORM_ORBIS
+  // Orbis exposes the current thread ID through its FreeBSD-derived pthread API.
+  extern int pthread_getthreadid_np(void);
+  return static_cast<uint32_t>(pthread_getthreadid_np());
+#else
   return static_cast<uint32_t>(syscall(SYS_gettid));
+#endif
 }
 
 void MaybeYield() {
