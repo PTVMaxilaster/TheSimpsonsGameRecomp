@@ -20,10 +20,12 @@ jobs:
       - name: Checkout ps4-port
         uses: actions/checkout@v4
 
-      - name: Download OpenOrbis 0.5.4
+      - name: Install LLVM compiler and download OpenOrbis SDK
         shell: bash
         run: |
           set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y clang lld
           archive="$RUNNER_TEMP/toolchain-llvm-18.tar.gz"
           curl --fail --location --retry 3 \
             https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \
@@ -31,24 +33,20 @@ jobs:
           echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  $archive" | sha256sum --check
           mkdir -p "$RUNNER_TEMP/openorbis"
           tar -xzf "$archive" -C "$RUNNER_TEMP/openorbis" --strip-components=1
-          toolchain="$(find "$RUNNER_TEMP/openorbis" -name link.x -printf '%h\n' -quit)"
+          toolchain="$(find "$RUNNER_TEMP/openorbis" -name link.x -printf '%h\\n' -quit)"
           test -n "$toolchain"
-          echo "OpenOrbis toolchain root: $toolchain"
-          echo "Toolchain bin contents:"
-          find "$toolchain" -maxdepth 3 \( -name 'clang' -o -name 'clang-18' -o -name 'ld.lld' -o -name 'create-fself' \) -print
-          clang_path="$(find "$toolchain" -name clang -print -quit)"
-          if [ -z "$clang_path" ]; then clang_path="$(find "$toolchain" -name clang-18 -print -quit)"; fi
-          lld_path="$(find "$toolchain" -name ld.lld -print -quit)"
-          test -n "$clang_path"
-          test -n "$lld_path"
+          clang_path="$(command -v clang)"
+          lld_path="$(command -v ld.lld)"
           test -x "$clang_path"
           test -x "$lld_path"
+          echo "OpenOrbis SDK root: $toolchain"
+          echo "Host Clang: $clang_path"
+          echo "Host LLD: $lld_path"
           echo "OO_PS4_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
           echo "OO_CLANG=$clang_path" >> "$GITHUB_ENV"
           echo "OO_LLD=$lld_path" >> "$GITHUB_ENV"
-          echo "$(dirname "$clang_path")" >> "$GITHUB_PATH"
-          echo "$(dirname "$lld_path")" >> "$GITHUB_PATH"
           "$clang_path" --version
+          "$lld_path" --version
 
       - name: Compile and link native PS4 ELF
         shell: bash
