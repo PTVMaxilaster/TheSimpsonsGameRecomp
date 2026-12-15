@@ -7,7 +7,7 @@ Branch: ps4-port
 
 `src/ui/CMakeLists.txt` deliberately stops configuration for Orbis with a clear fatal error. This is safer than allowing the generic `else()` branch to pull in GTK3/X11. The Windows source selection remains `surface_win.cpp`, `window_win.cpp`, and `windowed_app_context_win.cpp`.
 
-The UI port is therefore not implemented yet. This document records the narrowly scoped reference architecture and the files that need a deliberate port.
+The first native UI layer is now present: a fixed PS4 display surface, an always-fullscreen window abstraction, a condition-variable UI loop, and an Orbis-specific CMake source/dependency branch. Vulkan headless-surface plumbing and executable entry-point integration remain pending.
 
 ## Reference architecture verified in Skate 3 patch
 
@@ -62,5 +62,9 @@ The GitHub API lookup for `orbis-ports/orbsdk` returned 404, and the org's publi
 - Warnings remain for unused parameters/captures and an ignored pragma; no build errors occurred.
 - The current Orbis UI guard is in place.
 - The Skate 3 reference patch has been audited for the specific UI/Vulkan files above.
-- No PS4 UI source files have been transplanted yet.
+- Added `surface_ps4.h/.cpp`, `window_ps4.h/.cpp`, and `windowed_app_context_ps4.h/.cpp` on `ps4-port`.
+- Added PS4 surface type/flag to the shared `Surface` abstraction.
+- Replaced the Orbis UI fatal guard with PS4-specific source selection and explicitly skipped GTK/X11/XI dependencies.
+- This is scaffolding only: Vulkan headless surface creation and the PS4 `main()`/app-loop entry point are not wired yet.
+- The UI target has not yet been compiled after these changes.
 - No UI, Vulkan swapchain, HDMI output, or full Simpsons target has been validated on hardware.
