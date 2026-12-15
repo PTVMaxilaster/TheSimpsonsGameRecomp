@@ -89,3 +89,19 @@ Added an isolated first-stage probe on `ps4-port`:
 The workflow was triggered by the branch commits, but both attempts failed at the GitHub Actions **Set up job** step before checkout or any build command ran. Therefore this is an infrastructure/runner-startup failure, not a compiler diagnostic; no `eboot.bin` artifact was produced and no PS4 build success is claimed. The workflow's link order was corrected in the second commit, but the runner still failed before executing it.
 
 Next: resolve the GitHub Actions runner startup/availability issue, then run the probe to completion. Only after a successful native `eboot.bin` build should we move to PKG packaging and the ReXGlue PS4 runtime port.
+
+
+## PS4 probe workflow correction (2026-12-15)
+
+The initial Actions failure was diagnosed from the job log: GitHub could not resolve the referenced action `OpenOrbis/toolchain-action` ("Unable to resolve action ... not found"). The runner itself provisioned successfully; the previous note describing this as a runner startup/availability issue was inaccurate.
+
+The workflow now avoids that missing action and instead:
+- downloads the official OpenOrbis v0.5.4 release asset `toolchain-llvm-18.tar.gz`;
+- checks the published SHA-256 digest;
+- extracts the toolchain and locates `link.x`;
+- compiles and links the minimal Orbis probe;
+- converts the ELF to `eboot.bin` and uploads it as an artifact.
+
+Commit: `a7cf40bd91362b4a2bc06c8b526e7adcd1d205be`.
+
+The corrected workflow has been committed, but a new run has not yet appeared in the Actions run list at the time of this update. Therefore compilation remains unverified. The probe remains intentionally separate from the game and does not claim to be a Simpsons build or installable PKG.
