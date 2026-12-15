@@ -186,6 +186,8 @@ jobs:
             -DREXGLUE_PLATFORM_ORBIS=ON
           cmake --build "$RUNNER_TEMP/ps4-mesa-link-probe" --parallel 2
           test -s "$RUNNER_TEMP/ps4-mesa-link-probe/ps4_mesa_link_probe"
+          llvm-readelf-22 -h "$RUNNER_TEMP/ps4-mesa-link-probe/ps4_mesa_link_probe" | tee "$RUNNER_TEMP/ps4-mesa-link-probe/elf-header.txt"
+          grep -q "FreeBSD" "$RUNNER_TEMP/ps4-mesa-link-probe/elf-header.txt"
 
       - name: Compile C++23 PS4 smoke executable
         shell: bash
