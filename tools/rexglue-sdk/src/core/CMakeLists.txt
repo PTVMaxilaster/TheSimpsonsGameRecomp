@@ -52,7 +52,6 @@ elseif(UNIX)
         dynlib_posix.cpp
         exception_handler_posix.cpp
         filesystem_posix.cpp
-        fiber_posix.cpp
         mapped_memory_posix.cpp
         math_gcc.cpp
         memory_posix.cpp
@@ -79,11 +78,13 @@ if(ANDROID)
     target_sources(rexcore PRIVATE filesystem_android.cpp fiber_android.cpp fiber_android_arm64.S
                    performance_hint_android.cpp)
     enable_language(ASM)
-    set_source_files_properties(fiber_posix.cpp PROPERTIES HEADER_FILE_ONLY TRUE)
     target_link_libraries(rexcore PRIVATE SDL3::SDL3 android log dl)
 elseif(REXGLUE_PLATFORM_ORBIS)
+    # Orbis uses its dedicated SysV context switch; do not compile POSIX ucontext fibers.
+    target_sources(rexcore PRIVATE fiber_ps4.cpp)
     # Orbis libc and libkernel are supplied by the PS4 toolchain; do not link Linux-only rt/dl.
 elseif(UNIX)
+    target_sources(rexcore PRIVATE fiber_posix.cpp)
     target_link_libraries(rexcore PRIVATE pthread rt dl)
 endif()
 
@@ -112,7 +113,3 @@ if(REXGLUE_ENABLE_PERF_COUNTERS)
         $<$<NOT:$<CONFIG:Release>>:REXGLUE_ENABLE_PERF_COUNTERS>)
 endif()
 
-# Orbis fibers use a dedicated SysV context switch; ucontext is not compatible with the PS4 ABI.
-if(REXGLUE_PLATFORM_ORBIS)
-    target_sources(rexcore PRIVATE fiber_ps4.cpp)
-endif()
