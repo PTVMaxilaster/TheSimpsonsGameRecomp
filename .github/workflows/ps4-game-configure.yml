@@ -98,7 +98,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/simpsons-orbis
-          key: ps4-simpsons-orbis-${{ runner.os }}-${{ hashFiles('simpsons/**', 'modkit/**', 'tools/rexglue-sdk/**', 'ps4/toolchain/**') }}
+          key: ps4-simpsons-orbis-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             ps4-simpsons-orbis-${{ runner.os }}-
       - name: Configure the actual Simpsons game target for Orbis
@@ -211,7 +211,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/simpsons-orbis
-          key: ps4-simpsons-orbis-${{ runner.os }}-${{ hashFiles('simpsons/**', 'modkit/**', 'tools/rexglue-sdk/**', 'ps4/toolchain/**') }}
+          key: ps4-simpsons-orbis-${{ runner.os }}-${{ github.sha }}
 
       - name: Upload linked PS4 game ELF
         uses: actions/upload-artifact@v4
