@@ -328,9 +328,11 @@ message(STATUS "===========================================")
 
 # SDK install/export rules (skipped for the isolated core-only PS4 compile gate
 # and when consumed as a subdirectory).
-if(PROJECT_IS_TOP_LEVEL AND NOT REXGLUE_BUILD_CORE_ONLY)
+if(PROJECT_IS_TOP_LEVEL AND NOT REXGLUE_BUILD_CORE_ONLY AND NOT REXGLUE_BUILD_UI_ONLY)
     include(cmake/rexglue_devenv.cmake)
     include(cmake/rexglue_install.cmake)
+elseif(PROJECT_IS_TOP_LEVEL AND REXGLUE_BUILD_UI_ONLY)
+    message(STATUS "UI-only validation: skipping full SDK install/export rules")
 elseif(PROJECT_IS_TOP_LEVEL)
     message(STATUS "Core-only validation: skipping full SDK install/export rules")
 else()
