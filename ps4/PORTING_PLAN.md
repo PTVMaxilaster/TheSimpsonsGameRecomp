@@ -61,3 +61,18 @@ This is a useful implementation reference, not a compatible patch set. The safe 
 - The reference's reported real-console testing is on GoldHEN firmware 9.00; the user's firmware 14.02 is not validated by that report.
 - The reference toolchain includes OpenOrbis 0.5.4, an orbis-ports bundle with Mesa RADV/Vulkan, and a separately built LLVM 22 libc++/libc++abi. It is not merely an OpenOrbis SDK compile flag.
 - The Simpsons port will need its own native boot validation and then full runtime integration. No existing Skate 3 performance figures or firmware claims are transferable to Simpsons.
+
+## Build toolchain and game-layer separation
+
+The reference toolchain confirms additional prerequisites for a real PS4 build:
+
+- OpenOrbis 0.5.4 / orbis-ports SDK bundle, including the PS4 Vulkan/Mesa RADV stack and compatibility headers.
+- LLVM/Clang 22 and a separately built static libc++/libc++abi 22; the OpenOrbis bundle's older libc++ is insufficient for this C++23 runtime.
+- Ninja, CMake, Python, and the PS4 packaging utilities (`create-gp4`, PkgTool, and a compatible `orbis-pub-cmd`).
+- A dedicated PS4 toolchain file must select the PS4 Jaguar target and the modern C++ library. The reference's CMake toolchain files assume a local workspace layout and cannot be copied unchanged into GitHub Actions.
+
+The separate `skate3recomp.patch` changes seven Skate-3-specific files (`skate3_app_common.cpp`, ISO/title-update installers, native renderer/scene, VP6 video, and its CMake target). Those files do not exist in Simpsons and are not applicable. Only the ReXGlue runtime patch is a useful shared reference; Simpsons still needs its own application startup, asset mounting, configuration, and game-specific integration.
+
+## Current decision
+
+Do not apply either Skate 3 patch wholesale and do not add a workflow that merely emits a placeholder executable. The next safe implementation unit is a PS4 toolchain/dependency bootstrap plus the smallest PS4-specific ReXGlue changes, validated by a native "hello/boot" homebrew package before attempting the full game.
