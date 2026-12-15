@@ -33,7 +33,7 @@ class Surface {
     kTypeIndex_XcbWindow,
     // Windows.
     kTypeIndex_Win32Hwnd,
-    // Reserved for a future native PS4 display presenter; headless Vulkan is not display output.
+    // PS4 display presented by the Orbis-specific Mesa headless WSI, which flips through VideoOut.
     kTypeIndex_PS4Display,
   };
   using TypeFlags = uint32_t;
