@@ -36,7 +36,11 @@
 #include <rex/graphics/d3d11/graphics_system.h>
 #endif
 #include <rex/audio/audio_system.h>
+#if REX_PLATFORM_ORBIS
+#include <rex/audio/ps4/ps4_audio_system.h>
+#else
 #include <rex/audio/sdl/sdl_audio_system.h>
+#endif
 #include <rex/input/input_system.h>
 #include <rex/kernel/init.h>
 #include <rex/system.h>
@@ -421,7 +425,11 @@ bool ReXApp::SetupPresentation() {
   if (backends.count)
     config_.graphics = create_graphics(backends.backends[0]);
   const auto* selected_graphics = config_.graphics.get();
+#if REX_PLATFORM_ORBIS
+  config_.audio_factory = REX_AUDIO_BACKEND(rex::audio::ps4::PS4AudioSystem);
+#else
   config_.audio_factory = REX_AUDIO_BACKEND(rex::audio::sdl::SDLAudioSystem);
+#endif
   config_.input_factory = REX_INPUT_BACKEND(rex::input::CreateDefaultInputSystem);
   config_.kernel_init = rex::kernel::InitializeKernel;
 
