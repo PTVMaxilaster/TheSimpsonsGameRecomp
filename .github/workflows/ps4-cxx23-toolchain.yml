@@ -12,6 +12,10 @@ on:
       - 'ps4/probe/cxx23.cpp'
       - '.github/workflows/ps4-cxx23-toolchain.yml'
 
+concurrency:
+  group: ps4-cxx23-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
