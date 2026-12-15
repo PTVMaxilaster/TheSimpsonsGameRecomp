@@ -1,6 +1,10 @@
 name: PS4 Simpsons game configure validation
 
 on:
+  push:
+    branches: [ps4-port]
+    paths:
+      - ".github/workflows/ps4-game-configure.yml"
   workflow_run:
     workflows: ["PS4 C++23 toolchain bootstrap"]
     types: [completed]
@@ -37,11 +41,11 @@ jobs:
           sudo apt-get install -y clang-22 lld-22 llvm-22
 
       - name: Download matching C++23 runtime artifact
-        if: github.event_name == 'workflow_run'
+        if: github.event_name == 'workflow_run' || github.event_name == 'push'
         uses: actions/download-artifact@v4
         with:
           name: ps4-cxx23-runtime-smoke
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ github.event.workflow_run.id || 49628687232 }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ${{ runner.temp }}/runtime
 
