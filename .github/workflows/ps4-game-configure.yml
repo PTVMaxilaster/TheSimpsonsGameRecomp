@@ -1,6 +1,16 @@
 name: PS4 Simpsons game configure validation
 
 on:
+  push:
+    branches: [ps4-port]
+    paths:
+      - '.github/workflows/ps4-game-configure.yml'
+      - 'simpsons/CMakeLists.txt'
+      - 'simpsons/src/**'
+      - 'simpsons/generated/**'
+      - 'ps4/toolchain/**'
+      - 'tools/rexglue-sdk/**'
+      - 'modkit/**'
   workflow_run:
     workflows: ["PS4 C++23 toolchain bootstrap"]
     types: [completed]
