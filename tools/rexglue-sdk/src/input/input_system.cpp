@@ -23,18 +23,27 @@
 #include <rex/input/input_driver.h>
 #include <rex/input/input_system.h>
 #include <rex/input/menu_input.h>
-#include <rex/input/mnk/mnk_input_driver.h>
 #include <rex/input/nop/nop_input_driver.h>
+#if REX_PLATFORM_ORBIS
+#include <rex/input/ps4/ps4_input_driver.h>
+#else
+#include <rex/input/mnk/mnk_input_driver.h>
 #include <rex/input/sdl/sdl_input_driver.h>
 #include <rex/input/xinput/xinput_input_driver.h>
 #if REX_PLATFORM_ANDROID
 #include <rex/input/touch/touch_input_driver.h>
 #endif
+#endif
 #include <rex/logging.h>
 #include <rex/ui/virtual_key.h>
 
+#if REX_PLATFORM_ORBIS
+REXCVAR_DEFINE_STRING(input_backend, "ps4", "Input", "Native PS4 controller input")
+    .allowed({"ps4"});
+#else
 REXCVAR_DEFINE_STRING(input_backend, "sdl", "Input", "Input backend: sdl, xinput")
     .allowed({"sdl", "xinput"});
+#endif
 
 REXCVAR_DEFINE_BOOL(guide_button, false, "Input", "Enable guide button pass-through");
 REXCVAR_DEFINE_STRING(player1_device, "auto", "Input/Players", "Player 1 input device");
@@ -596,9 +605,13 @@ void InputSystem::SetMenuInputCapture(bool capture) {
 }
 
 void InputSystem::SetMenuPointerActive(bool active) {
+#if !REX_PLATFORM_ORBIS
   for (const auto& driver : drivers_)
     if (auto* keyboard = dynamic_cast<mnk::MnkInputDriver*>(driver.get()))
       keyboard->SetMenuPointerActive(active);
+#else
+  (void)active;
+#endif
 }
 
 X_RESULT InputSystem::GetCapabilities(uint32_t user_index, uint32_t flags,
@@ -682,6 +695,14 @@ X_RESULT InputSystem::GetKeystroke(uint32_t user_index, uint32_t flags,
 std::unique_ptr<InputSystem> CreateDefaultInputSystem(bool tool_mode) {
   auto input = std::make_unique<InputSystem>(nullptr);
 
+#if REX_PLATFORM_ORBIS
+  if (!tool_mode) {
+    auto ps4_driver = std::make_unique<ps4::PS4InputDriver>(nullptr, 0);
+    if (ps4_driver->Setup() == X_STATUS_SUCCESS) {
+      input->AddDriver(std::move(ps4_driver));
+    }
+  }
+#else
   if (!tool_mode) {
 #if REX_PLATFORM_WIN32
     if (REXCVAR_GET(input_backend) == "xinput") {
@@ -699,7 +720,6 @@ std::unique_ptr<InputSystem> CreateDefaultInputSystem(bool tool_mode) {
       }
     }
 
-    // MnK driver (keyboard/mouse -> controller emulation)
 #if REX_PLATFORM_ANDROID
     input->AddDriver(std::make_unique<touch::TouchInputDriver>());
 #else
@@ -709,11 +729,11 @@ std::unique_ptr<InputSystem> CreateDefaultInputSystem(bool tool_mode) {
     }
 #endif
   }
+#endif
 
-  // NOP driver (primary in tool mode, fallback otherwise)
-  uint8_t nop_index = tool_mode ? 0 : 1;
+  // NOP driver (primary in tool mode, fallback otherwise).
+  const uint8_t nop_index = tool_mode ? 0 : 1;
   input->AddDriver(std::make_unique<nop::NopInputDriver>(nullptr, nop_index));
   return input;
 }
-
 }  // namespace rex::input
