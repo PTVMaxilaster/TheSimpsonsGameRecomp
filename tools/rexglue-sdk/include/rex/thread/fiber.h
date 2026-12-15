@@ -14,7 +14,10 @@
 #include <rex/platform.h>
 #include <cstddef>
 
-#if REX_PLATFORM_LINUX || REX_PLATFORM_MAC
+#if REX_PLATFORM_PS4
+#include <cstdint>
+#include <vector>
+#elif REX_PLATFORM_LINUX || REX_PLATFORM_MAC
 #include <ucontext.h>
 #include <cstdint>
 #include <vector>
@@ -51,6 +54,14 @@ struct Fiber {
 #if REX_PLATFORM_WIN32
   void* handle_ = nullptr;
   bool is_thread_fiber_ = false;
+#elif REX_PLATFORM_PS4
+  // SysV callee-saved context switch; Orbis ucontext is not ABI-compatible.
+  void* sp_ = nullptr;
+  std::vector<uint8_t> stack_;
+  void (*entry_)(void*) = nullptr;
+  void* arg_ = nullptr;
+  bool is_thread_fiber_ = false;
+  static void Trampoline();
 #elif REX_PLATFORM_ANDROID
   // AAPCS64 callee-saved registers, stack and floating-point environment.
   // Android's libc does not provide makecontext/swapcontext.
