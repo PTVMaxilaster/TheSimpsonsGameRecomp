@@ -98,7 +98,7 @@ function(simpsons_link_ps4_mesa target)
     # or the statically linked ICD can silently expose null function pointers.
     target_link_libraries(${target} PRIVATE
         --whole-archive ${_ps4_mesa_libraries} --no-whole-archive
-        "${_ps4_zlib}"
+        "${PS4_MESA_ZLIB_LIBRARY}"
         -lSceVideoOut
         -lSceSystemService
     )
