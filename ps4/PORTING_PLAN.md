@@ -264,3 +264,28 @@ The experimental `ps4-port` branch now contains additional source-level adaptati
 - The C++23 workflow now cancels superseded runs to avoid spending runner time on obsolete commits.
 
 These are compile-compatibility adaptations, not proof that all POSIX behavior is equivalent on Orbis. The Linux-specific `/proc` diagnostics/path discovery still need an Orbis implementation or a safe fallback. The POSIX exception-context handler remains deliberately excluded on Orbis because its Linux `ucontext_t::gregs` assumptions are not valid evidence for FreeBSD-derived Orbis. The core build must pass before any claim of a working ReXGlue runtime; no Simpsons game executable or installable PKG exists yet.
+
+
+## Progress dashboard (2026-12-15, estimate)
+
+This dashboard separates verified milestones from source changes that are still awaiting CI or hardware validation. Percentages are approximate project-stage estimates, not measured code coverage.
+
+| Stage | Estimated completion | Evidence / remaining gate |
+|---|---:|---|
+| CI toolchain and native C probe | 100% | OpenOrbis CI produced a native-format probe `eboot.bin`; console launch not tested. |
+| Modern C++23 runtime bootstrap | 100% | LLVM 22 libc++/libc++abi and a C++23 smoke `eboot.bin` built and artifact inspected. Hardware launch not tested. |
+| ReXGlue Orbis core | 20% | Platform selection and several portability adaptations committed; no successful complete `rexcore` build yet. |
+| PS4 runtime backends (pad, audio, video/Vulkan, system) | 0% | Dedicated implementations and integration remain. |
+| Simpsons game integration | 0% | No native Simpsons game target or game executable built. |
+| PKG packaging and console validation | 0% | No Simpsons PKG; no firmware 14.02 launch/playability test. |
+
+**Overall project estimate: approximately 15% complete / 85% remaining.** This is a conservative stage-weighted estimate: the CI foundations are real and verified, but the core runtime, game, package, and console test are still outstanding. The minimal probe and C++23 smoke are engineering tests, not playable-game milestones.
+
+### Latest active validation
+
+- Latest branch commit: `09c7b8f69b73d13304cd89c8978fa55568481ecc` (Orbis executable and writable-data paths).
+- Latest C++23/ReXGlue core workflow: [run #39](https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49576153399).
+- At the latest status check, run #39 was still installing host build tools; it had not yet configured or compiled `rexcore`.
+- The previous run for commit `ae9fe8e` was cancelled by the workflow concurrency rule when the newer branch update arrived. No new successful core build is claimed.
+
+The next gate is a successful Orbis `rexcore` compile. After that, the PS4-specific input/audio/video/system backends must be implemented before integrating the Simpsons application.
