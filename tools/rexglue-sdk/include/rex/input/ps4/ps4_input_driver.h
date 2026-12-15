@@ -27,6 +27,7 @@ class PS4InputDriver final : public InputDriver {
 
   std::mutex lock_;
   int32_t handle_ = -1;
+  bool owns_user_service_ = false;
   uint32_t packet_number_ = 0;
   X_INPUT_GAMEPAD last_state_{};
   uint16_t keystroke_buttons_ = 0;
