@@ -48,7 +48,7 @@ void PS4Window::RequestCloseImpl() {
 
 std::unique_ptr<Surface> PS4Window::CreateSurfaceImpl(Surface::TypeFlags allowed_types) {
   if (!(allowed_types & Surface::kTypeFlag_PS4Display)) {
-    REXLOG_ERROR("PS4Window: native PS4 VideoOut presentation is not implemented yet");
+    REXLOG_ERROR("PS4Window: Vulkan presenter does not support the PS4 display surface");
     return nullptr;
   }
   return std::make_unique<PS4DisplaySurface>(kDisplayWidth, kDisplayHeight);
