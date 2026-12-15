@@ -176,6 +176,17 @@ jobs:
             PS4_MESA_BUILD="$PS4_MESA_BUILD" CLANG_VER=22 JOBS=2 \
             bash tools/ps4-kit/gpu/build-mesa.sh
 
+      - name: Link static Mesa RADV and PS4 VideoOut WSI probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S ps4/probe/mesa-link -B "$RUNNER_TEMP/ps4-mesa-link-probe" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps4/toolchain/orbis-llvm22.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREXGLUE_PLATFORM_ORBIS=ON
+          cmake --build "$RUNNER_TEMP/ps4-mesa-link-probe" --parallel 2
+          test -s "$RUNNER_TEMP/ps4-mesa-link-probe/ps4_mesa_link_probe"
+
       - name: Compile C++23 PS4 smoke executable
         shell: bash
         run: |
