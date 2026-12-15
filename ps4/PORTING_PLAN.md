@@ -1,3 +1,19 @@
+## Overall project progress (revised 2026-12-15)
+
+**Estimated completion: 25%** (previously 15%).
+
+This percentage measures the whole PS4 port, not just whether the title has booted. The increase reflects completed engineering milestones that are real and reusable:
+
+- The full recompiled game executable linked successfully for the PS4-targeted build.
+- The resulting executable was converted into an Orbis-format FSELF; its ELF header, program headers, and Orbis dynamic tags were inspected.
+- The C++23 PS4 toolchain bootstrap and the previously blocking `__cxa_thread_atexit` issue were resolved.
+- ReXGlue's PS4-specific UI/entry-point, controller-input, and native audio/XMA code paths have compile validation.
+- Application startup selects the PS4 audio backend and PS4 controller driver under Orbis.
+
+The remaining 75% is substantial: a reproducible Vulkan/Mesa/RADV runtime and display path, a complete integrated application link with all required runtime dependencies, a minimal hardware launch/presentation test, real controller/audio validation, packaging metadata, and integration/testing of the user's original game data. The current FSELF is a conversion artifact, not proof of a working game.
+
+The estimate is intentionally milestone-based and may move as integration work is completed; it is not a measured percentage of source files or a claim of bootability.
+
 # PS4 port — technical status and implementation plan
 
 ## Current state
