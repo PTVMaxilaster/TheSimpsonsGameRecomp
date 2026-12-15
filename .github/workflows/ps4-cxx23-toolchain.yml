@@ -7,6 +7,8 @@ on:
     branches: [ps4-port]
     paths:
       - 'ps4/toolchain/**'
+      - 'tools/rexglue-sdk/**'
+      - 'simpsons/generated/**'
       - 'tools/rexglue-sdk/src/core/**'
       - 'tools/rexglue-sdk/src/kernel/xam/xam_net.cpp'
       - 'tools/rexglue-sdk/src/core/threading_posix.cpp'
@@ -38,6 +40,13 @@ jobs:
       - name: Checkout ps4-port
         uses: actions/checkout@v4
 
+      - name: Restore libc++/libc++abi build cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/build-libcxx
+          key: ps4-libcxxabi-${{ runner.os }}-${{ hashFiles('ps4/toolchain/llvm-libcxx.patch', '.github/workflows/ps4-cxx23-toolchain.yml') }}
+          restore-keys: |
+            ps4-libcxxabi-${{ runner.os }}-
       - name: Install host build tools
         run: |
           sudo apt-get update
@@ -204,6 +213,7 @@ jobs:
             ${{ runner.temp }}/out/eboot.bin
             ${{ runner.temp }}/videoout/videoout-eboot.bin
             ${{ runner.temp }}/work/libcxx-ps4/lib/libc++.a
+            ${{ runner.temp }}/work/libcxx-ps4/lib/libc++abi.a
             ${{ runner.temp }}/work/libcxx-ps4/include/c++/v1/
           if-no-files-found: error
           retention-days: 14
