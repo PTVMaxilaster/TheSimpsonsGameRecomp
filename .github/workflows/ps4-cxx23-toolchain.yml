@@ -39,6 +39,8 @@ jobs:
     steps:
       - name: Checkout ps4-port
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Restore libc++/libc++abi build cache
         uses: actions/cache@v4
