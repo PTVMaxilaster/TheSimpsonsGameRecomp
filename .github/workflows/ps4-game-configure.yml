@@ -198,7 +198,7 @@ jobs:
           file "$RUNNER_TEMP/simpsons-orbis/simpsons"
           llvm-readelf-22 -h "$RUNNER_TEMP/simpsons-orbis/simpsons"
 
-      # Save Ninja objects even when the final link fails, so the next run resumes at link.
+      # Persist Ninja objects even when the final link fails, so the next run can resume.
       - name: Save incremental Simpsons/Ninja build cache
         if: always()
         uses: actions/cache/save@v4
@@ -256,7 +256,7 @@ jobs:
           retention-days: 14
  || true
           echo "OpenOrbis libc exports, if any:"
-          llvm-nm-22 --dynamic --defined-only "$OO_SDK/lib/libc.a" 2>/dev/null | grep -E '__cxa_thread_atexit(_impl)?        shell: bash
+          llvm-nm-22 --defined-only "$OO_SDK/lib/libc.a" 2>/dev/null | grep -E '__cxa_thread_atexit(_impl)?        shell: bash
         run: |
           set -euo pipefail
           cmake --build "$RUNNER_TEMP/simpsons-orbis" --target simpsons --parallel 2
