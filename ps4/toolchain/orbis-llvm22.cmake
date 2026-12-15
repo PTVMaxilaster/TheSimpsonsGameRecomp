@@ -23,12 +23,12 @@ set(CMAKE_SYSROOT "${ORBIS_SDK_ROOT}")
 set(CMAKE_FIND_ROOT_PATH "${ORBIS_SDK_ROOT}" "${ORBIS_LIBCXX_ROOT}")
 
 set(_ORBIS_COMMON_FLAGS
-    "-march=btver2 -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ -isystem ${ORBIS_FIXINC_ROOT} -isystem ${ORBIS_SDK_ROOT}/include")
+    "-march=btver2 -fshort-wchar -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ -isystem ${ORBIS_FIXINC_ROOT} -isystem ${ORBIS_SDK_ROOT}/include")
 set(CMAKE_C_FLAGS_INIT "${_ORBIS_COMMON_FLAGS}")
 # libc++ wrappers must precede the Orbis C headers/fixinc overlays so that
 # <cstring>, <cstdio>, and the other C++ wrappers can include their paired C headers.
 set(CMAKE_CXX_FLAGS_INIT
-    "-march=btver2 -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ -nostdinc++ -isystem ${ORBIS_LIBCXX_ROOT}/include/c++/v1 -isystem ${ORBIS_FIXINC_ROOT} -isystem ${ORBIS_SDK_ROOT}/include")
+    "-march=btver2 -fshort-wchar -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ -nostdinc++ -isystem ${ORBIS_LIBCXX_ROOT}/include/c++/v1 -isystem ${ORBIS_FIXINC_ROOT} -isystem ${ORBIS_SDK_ROOT}/include")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld-22")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "-fuse-ld=lld-22")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "-fuse-ld=lld-22")
