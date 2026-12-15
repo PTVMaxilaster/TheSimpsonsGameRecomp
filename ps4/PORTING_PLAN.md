@@ -246,3 +246,9 @@ A source audit found two Linux-only headers included unconditionally by `threadi
 The core target also inherited `pthread rt dl` link libraries from generic UNIX. Added an Orbis-specific branch to rely on the OpenOrbis toolchain's libc/libkernel instead of requesting Linux `rt` and `dl` libraries.
 
 Commits: `b132e081f972789d4f2381ff2f29fe4234f7f7c7` (thread ID) and `5cd77573730deddeeee40564139f2ac982cc2922` (Orbis link libraries). These are source-level compatibility adjustments, not yet compiler-verified; the active run 18 checked out the earlier workflow-fix commit, so it does not include these latest source changes. A subsequent CI run on the updated branch is required before claiming validation.
+
+### Orbis fiber backend selection correction (2026-12-15)
+
+The core CMake source list previously added `fiber_ps4.cpp` in addition to the generic UNIX list, which also contained `fiber_posix.cpp`. Since Orbis is UNIX-like for CMake detection but cannot use the POSIX `ucontext` fiber implementation, this could compile incompatible code and/or duplicate fiber symbols. The source selection now adds exactly one backend: `fiber_ps4.cpp` for Orbis, `fiber_posix.cpp` for other UNIX targets, and the existing Android fiber implementation for Android. Windows remains unchanged.
+
+Commit: `bc08dc6250c71a30189ab29f279defa88f307956`. This fix is awaiting CI compilation; it does not yet validate the experimental PS4 assembly context switch at runtime.
