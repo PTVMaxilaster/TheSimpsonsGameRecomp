@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   configure-simpsons-orbis:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'ps4-port' && github.event.workflow_run.head_sha == 'e2e121b3f9406410780ef5749df3d2aa10c91dc2')
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'ps4-port' && github.event.workflow_run.head_sha == 'f6eb3e50f674fe9c04b7303a9a68b8aba9f0007e')
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
