@@ -25,6 +25,14 @@ jobs:
         with:
           ref: ps4-port
 
+      - name: Restore the already-built Orbis runtime library
+        uses: actions/cache/restore@v4
+        with:
+          path: tools/rexglue-sdk/out/orbis-amd64
+          key: ps4-simpsons-orbis-${{ runner.os }}-fself-runtime
+          restore-keys: |
+            ps4-simpsons-orbis-${{ runner.os }}-
+
       - name: Download the completed Simpsons ELF artifact
         uses: actions/download-artifact@v4
         with:
@@ -63,10 +71,21 @@ jobs:
           readelf -h "$ELF"
           readelf -l "$ELF"
           readelf -d "$ELF"
+          RUNTIME_DIR="$GITHUB_WORKSPACE/tools/rexglue-sdk/out/orbis-amd64"
+          RUNTIME="$RUNTIME_DIR/librexruntime.so"
+          if [ ! -s "$RUNTIME" ]; then
+            echo "Cached ReXGlue runtime not found at $RUNTIME."
+            echo "The previous successful game build should have saved this library in the Actions cache."
+            exit 1
+          fi
+          echo "Resolved ReXGlue runtime dependency:"
+          file "$RUNTIME"
+          readelf -d "$RUNTIME"
           mkdir -p "$RUNNER_TEMP/fself"
           "$SDK_ROOT/bin/linux/create-fself" \
             -in="$ELF" \
             -out="$RUNNER_TEMP/fself/eboot.bin" \
+            --library-path="$RUNTIME_DIR" \
             --eboot "eboot.bin" --paid 0x3800000000000011
           test -s "$RUNNER_TEMP/fself/eboot.bin"
           echo "FSELF output:"
