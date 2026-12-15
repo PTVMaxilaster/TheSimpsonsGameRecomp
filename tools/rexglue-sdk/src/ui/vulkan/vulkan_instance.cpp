@@ -21,6 +21,10 @@
 #include <rex/ui/vulkan/instance.h>
 #include <rex/ui/vulkan/presenter.h>
 
+#if REX_PLATFORM_ORBIS
+#include <ps4_vk_wsi.h>
+#endif
+
 REXCVAR_DEFINE_BOOL(vulkan_log_debug_messages, true, "UI/Vulkan", "Log Vulkan debug messages");
 
 namespace rex {
@@ -35,11 +39,21 @@ std::unique_ptr<VulkanInstance> VulkanInstance::Create(const bool with_surface,
 
   vulkan_instance->renderdoc_api_ = RenderDocAPI::CreateIfConnected();
 
-  // Load the loader library.
+  // Load the Vulkan entry points. Orbis uses ps4-kit’s statically linked
+  // RADV + VideoOut WSI; desktop platforms continue to load the system loader.
 
   Functions& ifn = vulkan_instance->functions_;
 
   bool functions_loaded = true;
+#if REX_PLATFORM_ORBIS
+  ifn.vkGetInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(
+      ps4kit::vk_get_instance_proc_addr());
+  if (ifn.vkGetInstanceProcAddr) {
+    ifn.vkDestroyInstance = PFN_vkDestroyInstance(
+        ifn.vkGetInstanceProcAddr(nullptr, "vkDestroyInstance"));
+  }
+  functions_loaded = ifn.vkGetInstanceProcAddr != nullptr && ifn.vkDestroyInstance != nullptr;
+#else
   if (!vulkan_instance->loader_.Load(platform::lib_names::kVulkanLoader)) {
     REXLOG_ERROR("Failed to load {}", platform::lib_names::kVulkanLoader);
     return nullptr;
@@ -49,6 +63,7 @@ std::unique_ptr<VulkanInstance> VulkanInstance::Create(const bool with_surface,
   XE_VULKAN_LOAD_LOADER_FUNCTION(vkGetInstanceProcAddr);
   XE_VULKAN_LOAD_LOADER_FUNCTION(vkDestroyInstance);
 #undef XE_VULKAN_LOAD_LOADER_FUNCTION
+#endif
   if (!functions_loaded) {
     REXLOG_ERROR("Failed to get Vulkan loader function pointers");
     return nullptr;
@@ -483,7 +498,9 @@ VulkanInstance::~VulkanInstance() {
     functions_.vkDestroyInstance(instance_, nullptr);
   }
 
+#if !REX_PLATFORM_ORBIS
   loader_.Close();
+#endif
 }
 
 void VulkanInstance::EnumeratePhysicalDevices(
