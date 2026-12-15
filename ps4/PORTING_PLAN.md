@@ -401,3 +401,26 @@ No audio implementation has been committed yet. The current verified scope remai
 - Skate 3's reference driver is useful for channel conversion and basic port setup, but must not be copied verbatim: it hand-declares SDK APIs, ignores init errors, polls an empty queue without sleeping, ignores output errors, and has incomplete multi-client/lifecycle handling.
 - Next implementation should add a PS4 audio driver/system, link the Orbis audio library, select the PS4 factory only on Orbis, retain FFmpeg/XMA, and add a real compile gate for the full audio target. Add bounded queue/condition-variable backpressure, validate every sceAudioOut return, release one semaphore credit per consumed guest frame, and drain/close cleanly.
 - No audio hardware test has been performed; no audible output is claimed.
+
+
+## Audio backend: application factory integration point (2026-12-15)
+
+The concrete backend-selection point has now been located. `Runtime` does not construct SDL directly: `RuntimeConfig::audio_factory` is injected by `rex::ReXApp`. In `tools/rexglue-sdk/src/ui/rex_app.cpp`, `ReXApp::SetupPresentation()` currently assigns:
+
+```cpp
+config_.audio_factory = REX_AUDIO_BACKEND(rex::audio::sdl::SDLAudioSystem);
+```
+
+It then calls the virtual `OnPreSetup(config_)`. The Simpsons application already derives from `rex::ReXApp` in `simpsons/src/simpsons_app.h`, and exposes the intended override point (currently only shown in its commented customization examples). Therefore the game-specific factory can be selected by implementing `SimpsonsApp::OnPreSetup(rex::RuntimeConfig& config)` and replacing `config.audio_factory` only under `REX_PLATFORM_ORBIS`. This avoids changing the default Windows/Linux/Android factory behavior.
+
+Important build dependency: `rex_app.cpp` currently includes both `<rex/audio/sdl/sdl_audio_system.h>` and the SDL-backed input/graphics headers, and unconditionally names `SDLAudioSystem` before the virtual hook runs. A PS4 build cannot rely solely on the Simpsons override while these SDL headers/symbols remain required by the shared ReXApp translation unit. The eventual Orbis integration must guard the SDL audio include and default factory assignment (or provide an Orbis default factory there), while preserving the desktop branch exactly. The override in Simpsons should remain platform-conditional and should not affect the Windows build.
+
+The actual audio system contract was inspected in `audio_system.h`, `audio_driver.h`, `audio_system.cpp`, and the SDL implementations:
+
+- `AudioSystem::CreateDriver(index, semaphore, out_driver)` creates one output driver per registered guest audio client.
+- `AudioDriver::SubmitFrame(uint32_t samples_ptr)` receives the guest physical-memory address; `TranslatePhysical()` is the supported helper for accessing it.
+- The system pre-releases `queued_frames_` credits when registering a client. The backend must release exactly one credit after consuming each submitted frame; it must not release a credit merely when enqueueing a frame.
+- `AudioSystem::Shutdown()` stops the worker and then destroys each client driver before destroying the semaphores. The native driver's shutdown must unblock/join its output thread and release all queued frame ownership safely.
+- The existing conversion helper already implements the established 5.1 planar big-endian float to interleaved stereo little-endian float downmix, including the dialogue/surround gains and soft limiter. Reuse it rather than creating a second channel-mapping implementation.
+
+This resolves the factory-injection question. It does not yet implement or compile a native output driver, and no PS4 audio playback is claimed.
