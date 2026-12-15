@@ -20,7 +20,6 @@ extern "C" int main(int argc, char** argv) {
   rex::cvar::ApplyEnvironment();
   rex::InitLoggingEarly();
 
-  int result = EXIT_FAILURE;
   {
     rex::ui::PS4WindowedAppContext app_context;
     auto creator = rex::ui::GetWindowedAppCreator();
@@ -36,7 +35,6 @@ extern "C" int main(int argc, char** argv) {
 
       if (app->OnInitialize()) {
         app_context.RunMainLoop();
-        result = EXIT_SUCCESS;
       }
       app->InvokeOnDestroy();
     } else {
@@ -53,5 +51,4 @@ extern "C" int main(int argc, char** argv) {
     sceKernelUsleep(5 * 1000 * 1000);
   }
 
-  return result;
 }
