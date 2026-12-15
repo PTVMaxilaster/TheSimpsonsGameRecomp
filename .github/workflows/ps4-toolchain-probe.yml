@@ -33,7 +33,7 @@ jobs:
           echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  $archive" | sha256sum --check
           mkdir -p "$RUNNER_TEMP/openorbis"
           tar -xzf "$archive" -C "$RUNNER_TEMP/openorbis" --strip-components=1
-          toolchain="$(find "$RUNNER_TEMP/openorbis" -name link.x -printf '%h\\n' -quit)"
+          toolchain="$(find "$RUNNER_TEMP/openorbis" -name link.x -printf '%h\n' -quit)"
           test -n "$toolchain"
           clang_path="$(command -v clang)"
           lld_path="$(command -v ld.lld)"
