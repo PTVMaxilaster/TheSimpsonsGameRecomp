@@ -348,6 +348,51 @@ jobs:
             exit 1
           fi
 
+      - name: Configure and build integrated Simpsons PS4 executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S simpsons -B "$RUNNER_TEMP/simpsons-orbis" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps4/toolchain/orbis-llvm22.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREXSDK_DIR="$GITHUB_WORKSPACE/tools/rexglue-sdk" \
+            -DREXGLUE_PLATFORM_ORBIS=ON \
+            -DREXGLUE_ENABLE_TRACY=OFF \
+            -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
+            -DREXGLUE_ENABLE_TESTS=OFF \
+            -DREXGLUE_USE_VULKAN=ON \
+            -DREXGLUE_USE_D3D11=OFF \
+            -DREXGLUE_USE_D3D12=OFF \
+            -DSIMPSONS_X86_MARCH=btver2 \
+            -DPS4_MESA_BUILD="$PS4_MESA_BUILD" \
+            -DPS4_MESA_SRC="$PS4_MESA_SRC" \
+            -DPS4_MESA_ZLIB_LIBRARY="$PS4_MESA_ZLIB_LIBRARY"
+          cmake --build "$RUNNER_TEMP/simpsons-orbis" --target simpsons --parallel 2
+
+          GAME_ELF="$RUNNER_TEMP/simpsons-orbis/simpsons"
+          test -s "$GAME_ELF"
+          mkdir -p "$RUNNER_TEMP/simpsons-package"
+          "$OO_SDK/bin/linux/create-fself" \
+            -in="$GAME_ELF" \
+            -out="$RUNNER_TEMP/simpsons-package/eboot.bin" \
+            --eboot "eboot.bin" --paid 0x3800000000000011
+          test -s "$RUNNER_TEMP/simpsons-package/eboot.bin"
+
+          llvm-readelf-22 -h -l -d "$RUNNER_TEMP/simpsons-package/eboot.bin" \
+            | tee "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
+          grep -q "FreeBSD" "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
+          grep -q "librexruntime.so" "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
+
+          RUNTIME_SO="$(find "$RUNNER_TEMP/simpsons-orbis" -type f -name 'librexruntime.so' -print -quit)"
+          test -n "$RUNTIME_SO"
+          test -s "$RUNTIME_SO"
+          cp "$RUNTIME_SO" "$RUNNER_TEMP/simpsons-package/librexruntime.so"
+          cp "$RUNNER_TEMP/simpsons-orbis/simpsons-modkit.json" "$RUNNER_TEMP/simpsons-package/"
+          llvm-readelf-22 -h -d "$RUNNER_TEMP/simpsons-package/librexruntime.so" \
+            | tee "$RUNNER_TEMP/simpsons-package/librexruntime-readelf.txt"
+          test -s "$RUNNER_TEMP/simpsons-package/eboot.bin"
+          test -s "$RUNNER_TEMP/simpsons-package/librexruntime.so"
+
       - name: Upload C++23 runtime and native smoke eboot
         uses: actions/upload-artifact@v4
         with:
