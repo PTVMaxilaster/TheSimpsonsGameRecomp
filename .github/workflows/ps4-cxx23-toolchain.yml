@@ -456,10 +456,17 @@ jobs:
             --library-path "$RUNNER_TEMP/simpsons-orbis/rexglue-output"
           test -s "$RUNNER_TEMP/simpsons-package/eboot.bin"
 
+          # Verify the ordinary ELF's DT_NEEDED entry before conversion. The
+          # converted Orbis ELF stores imports in SCE dynlib tables, not as a
+          # conventional DT_NEEDED string, so searching the FSELF with readelf
+          # for the .so filename is invalid. create-fself succeeding with this
+          # library path proves it resolved the runtime's imported symbols.
+          llvm-readelf-22 -d "$GAME_ELF" | tee "$RUNNER_TEMP/simpsons-package/game-elf-dynamic.txt"
+          grep -q "librexruntime.so" "$RUNNER_TEMP/simpsons-package/game-elf-dynamic.txt"
+
           llvm-readelf-22 -h -l -d "$RUNNER_TEMP/simpsons-package/eboot.bin" \
             | tee "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
           grep -q "FreeBSD" "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
-          grep -q "librexruntime.so" "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
 
           RUNTIME_SO="$RUNNER_TEMP/simpsons-orbis/rexglue-output/librexruntime.so"
           test -s "$RUNTIME_SO"
