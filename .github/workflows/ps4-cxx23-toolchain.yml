@@ -208,7 +208,7 @@ jobs:
           # qsort_r fallback on Orbis instead of calling an undeclared qsort_s.
           grep -q '^#elif HAVE_QSORT_S' "$PSB/src/mesa/src/util/u_qsort.h"
           python3 -c 'from pathlib import Path; p=Path("'"$PSB/src/mesa/src/util/u_qsort.h"'"); s=p.read_text(); old="#elif HAVE_QSORT_S"; new="#elif HAVE_QSORT_S && !defined(__ORBIS__)"; assert s.count(old) == 1; p.write_text(s.replace(old, new, 1))'
-          grep -q '^#elif HAVE_QSORT_S && !defined(__ORBIS__)
+          grep -Fq "#elif HAVE_QSORT_S && !defined(__ORBIS__)" "$PSB/src/mesa/src/util/u_qsort.h"
           # build-mesa.sh receives DETECT_OS_POSIX=1 so detect_os.h derives POSIX_LITE=1.
 
           # Let ps4-kit create its isolated venv and install Meson >=1.4, as Mesa 26.0.8 requires.
