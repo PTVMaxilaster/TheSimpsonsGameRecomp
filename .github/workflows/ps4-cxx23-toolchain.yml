@@ -178,12 +178,21 @@ jobs:
           sed -i "s/'-D__BSD_VISIBLE', '-D_BSD_SOURCE',/'-D__BSD_VISIBLE', '-D_BSD_SOURCE', '-U__FreeBSD__',/" tools/ps4-kit/gpu/build-mesa.sh
           grep -q "'-U__FreeBSD__'" tools/ps4-kit/gpu/build-mesa.sh
 
-          # Seed Mesa explicitly so the Orbis-only compatibility include is applied after
-          # ps4-kit patches and before Ninja compiles src/util/log.c.
-          git clone -q --no-checkout https://gitlab.freedesktop.org/mesa/mesa.git "$PSB/src/mesa"
-          git -C "$PSB/src/mesa" fetch -q origin "refs/tags/mesa-26.0.8:refs/tags/mesa-26.0.8"
-          git -C "$PSB/src/mesa" checkout -q -b ps4-kit mesa-26.0.8
-          git -C "$PSB/src/mesa" -c user.name=ps4-kit -c user.email=ps4-kit@localhost am -q "$GITHUB_WORKSPACE"/tools/ps4-kit/gpu/mesa-patches/*.patch
+          # Use the pinned Mesa release archive instead of cloning GitLab's full history.
+          # The patch series only needs the exact 26.0.8 source tree; create a local baseline
+          # commit/tag so ps4-kit can apply its format-patch series and compute the build ID.
+          curl -fL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 300 \
+            https://gitlab.freedesktop.org/mesa/mesa/-/archive/mesa-26.0.8/mesa-mesa-26.0.8.tar.gz \
+            -o "$PSB/mesa-26.0.8.tar.gz"
+          mkdir -p "$PSB/src/mesa"
+          tar -xzf "$PSB/mesa-26.0.8.tar.gz" --strip-components=1 -C "$PSB/src/mesa"
+          git -C "$PSB/src/mesa" init -q -b ps4-kit
+          git -C "$PSB/src/mesa" config user.name ps4-kit
+          git -C "$PSB/src/mesa" config user.email ps4-kit@localhost
+          git -C "$PSB/src/mesa" add -A
+          git -C "$PSB/src/mesa" commit -q -m "Mesa 26.0.8 baseline"
+          git -C "$PSB/src/mesa" tag mesa-26.0.8
+          git -C "$PSB/src/mesa" am -q "$GITHUB_WORKSPACE"/tools/ps4-kit/gpu/mesa-patches/*.patch
           grep -q '^#include <stdarg.h>' "$PSB/src/mesa/src/util/log.c"
           sed -i '/^#include <stdarg.h>/a #include "util/u_process.h"' "$PSB/src/mesa/src/util/log.c"
           grep -q '^#include "util/u_process.h"' "$PSB/src/mesa/src/util/log.c"
