@@ -1,22 +1,31 @@
-## Overall project progress (revised 2026-12-15)
+## Overall project progress (revised 2026-12-16)
 
-**Estimated completion: 25%** (previously 15%).
+**Estimated completion: approximately 45%** (milestone estimate, not a measured CI metric).
 
-This percentage measures the whole PS4 port, not just whether the title has booted. The increase reflects completed engineering milestones that are real and reusable:
+The major engineering milestone is now complete: GitHub Actions run [#182](https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49784581440) built the integrated Simpsons target, linked Mesa RADV/VideoOut WSI, converted the game executable to Orbis FSELF, and published the integrated artifact.
 
-- The full recompiled game executable linked successfully for the PS4-targeted build.
-- The resulting executable was converted into an Orbis-format FSELF; its ELF header, program headers, and Orbis dynamic tags were inspected.
-- The C++23 PS4 toolchain bootstrap and the previously blocking `__cxa_thread_atexit` issue were resolved.
-- ReXGlue's PS4-specific UI/entry-point, controller-input, and native audio/XMA code paths have compile validation.
-- Application startup selects the PS4 audio backend and PS4 controller driver under Orbis.
+The downloaded artifact was inspected rather than relying only on the upload result. It contains:
+- `eboot.bin` (88,604,328 bytes), with an Orbis/FreeBSD ELF header and Orbis program-header layout.
+- `librexruntime.so` (22,855,088 bytes), still a normal ELF shared object in that artifact.
+- `simpsons-modkit.json` (66,894 bytes).
 
-The remaining 75% is substantial: a reproducible Vulkan/Mesa/RADV runtime and display path, a complete integrated application link with all required runtime dependencies, a minimal hardware launch/presentation test, real controller/audio validation, packaging metadata, and integration/testing of the user's original game data. The current FSELF is a conversion artifact, not proof of a working game.
+That inspection exposed a packaging issue: the executable's embedded Orbis import table requests `librexruntime.prx`, so the raw `.so` is not yet the correctly converted runtime library for the PS4 loader. The workflow now converts the runtime with OpenOrbis `create-fself -lib`; this correction is committed and awaits CI validation in run [#186](https://github.com/PTVMaxilaster/TheSimpsonsGameRecomp/actions/runs/49791869305).
+
+The PS4 application path setup has also been corrected in source: imported game data defaults to `/data/simpsons/game`, the config file is placed in writable `/data/simpsons/simpsons.toml`, and the missing-`default.xex` diagnostic now explains the PS4 file-copy requirement. These source changes are included in run #186 and are not yet claimed as compile-validated.
+
+Still outstanding:
+- Validate the runtime PRX conversion and final payload layout.
+- Generate valid GP4/PKG metadata and a PS4-installable package.
+- Import the user's own Xbox 360 game data; no game content is included in this repository or current artifact.
+- Perform the first actual launch on the user's PS4 Pro, then validate HDMI presentation, controller input, audio, storage, and gameplay.
+
+A successful CI build or FSELF conversion is not proof of a successful console boot. No physical PS4 launch or gameplay test has occurred.
 
 The estimate is intentionally milestone-based and may move as integration work is completed; it is not a measured percentage of source files or a claim of bootability.
 
 # PS4 port — technical status and implementation plan
 
-## Current state
+## Historical baseline (2026-12-15; superseded by the current snapshot above)
 
 - This branch is `ps4-port`, created from the current `main` commit.
 - The Windows Penryn workflow remains on `main` and is not modified.
