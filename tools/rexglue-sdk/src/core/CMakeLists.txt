@@ -61,6 +61,9 @@ elseif(UNIX)
         system_posix.cpp
         threading_posix.cpp
     )
+    if(REXGLUE_PLATFORM_ORBIS)
+        target_sources(rexcore PRIVATE exception_handler_orbis.cpp)
+    endif()
 endif()
 
 target_include_directories(rexcore PUBLIC
