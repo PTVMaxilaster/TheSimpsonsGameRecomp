@@ -36,8 +36,11 @@ set(CMAKE_CXX_FLAGS_INIT
 # OpenOrbis executables use the SDK's linker script and crt1.o, not the
 # FreeBSD host driver's default crti/crtbegin/crtend startup sequence or GCC
 # runtime libraries. Keep the final link entirely inside the PS4 sysroot.
+# create-fself expects a PT_GNU_RELRO segment when the ELF contains .data.rel.ro.
+# Without -z relro, lld emits the section but omits that program header; the
+# converter dereferences the missing header and panics instead of reporting an error.
 set(_ORBIS_LINK_FLAGS
-    "-fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,--script=${ORBIS_SDK_ROOT}/link.x -Wl,--eh-frame-hdr -L${ORBIS_SDK_ROOT}/lib -L${ORBIS_LIBCXX_ROOT}/lib")
+    "-fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,--script=${ORBIS_SDK_ROOT}/link.x -Wl,--eh-frame-hdr -Wl,-z,relro -L${ORBIS_SDK_ROOT}/lib -L${ORBIS_LIBCXX_ROOT}/lib")
 # Only executable images are PIE. Keep the executable's forced musl helper
 # extraction out of shared-library links: applying -u,__uflow globally causes
 # rexruntime.so to embed/export libc's protected helper and conflicts with the

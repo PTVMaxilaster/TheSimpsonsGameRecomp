@@ -455,6 +455,10 @@ jobs:
           GAME_ELF="$RUNNER_TEMP/simpsons-orbis/simpsons"
           test -s "$GAME_ELF"
           mkdir -p "$RUNNER_TEMP/simpsons-package"
+          # create-fself dereferences PT_GNU_RELRO while processing .data.rel.ro.
+          # Fail with a readable diagnostic instead of allowing its Go panic.
+          llvm-readelf-22 -l "$GAME_ELF" | tee "$RUNNER_TEMP/simpsons-package/game-elf-program-headers.txt"
+          grep -q "GNU_RELRO" "$RUNNER_TEMP/simpsons-package/game-elf-program-headers.txt"
           "$OO_SDK/bin/linux/create-fself" \
             -in="$GAME_ELF" \
             -out="$RUNNER_TEMP/simpsons-package/eboot.bin" \
