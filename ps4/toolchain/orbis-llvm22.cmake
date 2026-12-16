@@ -49,6 +49,6 @@ set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS}")
 # Keep the C and C++ runtime archives grouped so cross-archive dependencies
 # resolve regardless of extraction order. -u,__uflow is executable-only above.
 set(CMAKE_C_STANDARD_LIBRARIES_INIT
-    "-Wl,--start-group -lkernel -lc -lSceLibcInternal -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
+    "-Wl,--start-group -lkernel -lc -lSceLibcInternal -lScePad -lSceUserService -lSceAudioOut -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
 set(CMAKE_CXX_STANDARD_LIBRARIES_INIT
-    "-Wl,--start-group ${ORBIS_LIBCXX_ROOT}/lib/libc++.a ${ORBIS_LIBCXX_ROOT}/lib/libc++abi.a ${ORBIS_SDK_ROOT}/lib/libunwind.a -lkernel -lc -lSceLibcInternal -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
+    "-Wl,--start-group ${ORBIS_LIBCXX_ROOT}/lib/libc++.a ${ORBIS_LIBCXX_ROOT}/lib/libc++abi.a ${ORBIS_SDK_ROOT}/lib/libunwind.a -lkernel -lc -lSceLibcInternal -lScePad -lSceUserService -lSceAudioOut -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
