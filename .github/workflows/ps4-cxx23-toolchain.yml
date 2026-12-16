@@ -85,6 +85,52 @@ jobs:
           echo "PS4_FIXINC=$GITHUB_WORKSPACE/ps4/toolchain/ps4-fixinc" >> "$GITHUB_ENV"
           echo "PS4_LIBCXX=$RUNNER_TEMP/work/libcxx-ps4" >> "$GITHUB_ENV"
 
+      - name: Rebuild OpenOrbis musl libc and verify getdelim link
+        shell: bash
+        run: |
+          set -euo pipefail
+          MUSL_SRC="$RUNNER_TEMP/openorbis-musl-src"
+          MUSL_PREFIX="$RUNNER_TEMP/openorbis-musl-prefix"
+          git init "$MUSL_SRC"
+          git -C "$MUSL_SRC" remote add origin https://github.com/OpenOrbis/musl.git
+          git -C "$MUSL_SRC" fetch --depth 1 origin 2b0bb8ce2fa64ac255cb656785729d159a5f074c
+          git -C "$MUSL_SRC" checkout --detach FETCH_HEAD
+          cd "$MUSL_SRC"
+          CC=clang-22 ./configure --target=x86_64-scei-ps4 --disable-shared CFLAGS="-fPIC -DPS4 -D_LIBUNWIND_IS_BAREMETAL=1" --prefix="$MUSL_PREFIX"
+          make -j2
+          make install
+          test -s "$MUSL_PREFIX/lib/libc.a"
+          llvm-nm-22 --defined-only "$MUSL_PREFIX/lib/libc.a" | tee "$RUNNER_TEMP/openorbis-musl-defined.txt"
+          grep -Eq '[[:space:]]__uflow$' "$RUNNER_TEMP/openorbis-musl-defined.txt"
+          cp -a "$MUSL_PREFIX/include/." "$OO_SDK/include/"
+          install -m 0644 "$MUSL_PREFIX/lib/libc.a" "$OO_SDK/lib/libc.a"
+          test -s "$OO_SDK/lib/libclang_rt.builtins-x86_64.a"
+          cd "$OO_SDK/lib"
+          llvm-ar-22 -M <<'MRI'
+          CREATE libc-combined.a
+          ADDLIB libc.a
+          ADDLIB libclang_rt.builtins-x86_64.a
+          SAVE
+          END
+          MRI
+          install -m 0644 libc-combined.a libc.a
+          rm libc-combined.a
+          llvm-ranlib-22 libc.a
+          llvm-nm-22 --defined-only libc.a | tee "$RUNNER_TEMP/openorbis-libc-defined.txt"
+          grep -Eq '[[:space:]]__uflow$' "$RUNNER_TEMP/openorbis-libc-defined.txt"
+          cat > "$RUNNER_TEMP/orbis-getdelim-probe.c" <<'C'
+          #include <stdio.h>
+          #include <stdlib.h>
+          int main(void) {
+              char *line = NULL;
+              size_t capacity = 0;
+              return (int)getdelim(&line, &capacity, 10, stdin);
+          }
+          C
+          clang-22 --target=x86_64-pc-freebsd12-elf --sysroot="$OO_SDK" -march=btver2 -fPIC -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ -isystem "$PS4_FIXINC" -isystem "$OO_SDK/include" -fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,--script="$OO_SDK/link.x" -Wl,--eh-frame-hdr -Wl,-pie -L"$OO_SDK/lib" "$RUNNER_TEMP/orbis-getdelim-probe.c" -Wl,--start-group -lkernel -lc -lSceLibcInternal -Wl,--end-group "$OO_SDK/lib/crt1.o" -o "$RUNNER_TEMP/orbis-getdelim-probe"
+          test -s "$RUNNER_TEMP/orbis-getdelim-probe"
+          echo "OpenOrbis musl __uflow/getdelim link probe passed."
+
       - name: Fetch and patch LLVM 22.1.8 sources
         run: |
           git clone --depth 1 --branch llvmorg-22.1.8 https://github.com/llvm/llvm-project.git "$RUNNER_TEMP/llvm-project"
