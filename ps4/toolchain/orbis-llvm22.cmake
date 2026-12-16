@@ -42,7 +42,7 @@ set(_ORBIS_LINK_FLAGS
 # extraction out of shared-library links: applying -u,__uflow globally causes
 # rexruntime.so to embed/export libc's protected helper and conflicts with the
 # executable's own static libc at final link.
-set(CMAKE_EXE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS} -Wl,-pie -Wl,-u,__uflow")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS} -Wl,-pie -Wl,-u,__uflow ${ORBIS_SDK_ROOT}/lib/crt1.o")
 # libc.a is linked into the runtime DSO for its internal dependencies, but its
 # implementation symbols must not be exported to the executable. In
 # particular, musl's protected __uflow cannot satisfy references from the
@@ -51,8 +51,10 @@ set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS} -Wl,--exclude-libs,libc
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS}")
 
 # Keep the C and C++ runtime archives grouped so cross-archive dependencies
-# resolve regardless of extraction order. -u,__uflow is executable-only above.
+# resolve regardless of extraction order. crt1.o is executable startup code:
+# it references main() and must never be injected into shared runtime DSOs.
+# -u,__uflow and crt1.o are executable-only above.
 set(CMAKE_C_STANDARD_LIBRARIES_INIT
-    "-Wl,--start-group -lkernel -lc -lSceLibcInternal -lScePad -lSceUserService -lSceAudioOut -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
+    "-Wl,--start-group -lkernel -lc -lSceLibcInternal -lScePad -lSceUserService -lSceAudioOut -Wl,--end-group")
 set(CMAKE_CXX_STANDARD_LIBRARIES_INIT
-    "-Wl,--start-group ${ORBIS_LIBCXX_ROOT}/lib/libc++.a ${ORBIS_LIBCXX_ROOT}/lib/libc++abi.a ${ORBIS_SDK_ROOT}/lib/libunwind.a -lkernel -lc -lSceLibcInternal -lScePad -lSceUserService -lSceAudioOut -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
+    "-Wl,--start-group ${ORBIS_LIBCXX_ROOT}/lib/libc++.a ${ORBIS_LIBCXX_ROOT}/lib/libc++abi.a ${ORBIS_SDK_ROOT}/lib/libunwind.a -lkernel -lc -lSceLibcInternal -lScePad -lSceUserService -lSceAudioOut -Wl,--end-group")
