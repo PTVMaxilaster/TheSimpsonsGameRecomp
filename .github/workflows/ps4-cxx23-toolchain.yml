@@ -176,8 +176,9 @@ jobs:
           # The compiler target is FreeBSD-shaped, but OpenOrbis libc is not FreeBSD libc.
           # libc++ was built with -U__FreeBSD__ so it selects its musl locale backend; make
           # Mesa use the same ABI view or libc++ includes call unavailable *printf_l APIs.
-          sed -i "s/'-D__BSD_VISIBLE', '-D_BSD_SOURCE',/'-D__BSD_VISIBLE', '-D_BSD_SOURCE', '-U__FreeBSD__',/" tools/ps4-kit/gpu/build-mesa.sh
+          sed -i "s/'-D__BSD_VISIBLE', '-D_BSD_SOURCE',/'-D__BSD_VISIBLE', '-D_BSD_SOURCE', '-U__FreeBSD__', '-DDETECT_OS_UNIX=1',/" tools/ps4-kit/gpu/build-mesa.sh
           grep -q "'-U__FreeBSD__'" tools/ps4-kit/gpu/build-mesa.sh
+          grep -q "'-DDETECT_OS_UNIX=1'" tools/ps4-kit/gpu/build-mesa.sh
 
           # Use the pinned Mesa release archive instead of cloning GitLab's full history.
           # The patch series only needs the exact 26.0.8 source tree; create a local baseline
