@@ -1,0 +1,47 @@
+name: Build portable Xbox 360 ISO extractor
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ps4-port]
+    paths:
+      - '.github/workflows/ps4-xiso-extractor.yml'
+      - 'tools/extract-xiso/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout ps4-port
+        uses: actions/checkout@v4
+        with:
+          ref: ps4-port
+
+      - name: Configure portable extractor
+        shell: pwsh
+        run: |
+          cmake -S tools/extract-xiso -B "$env:RUNNER_TEMP\extract-xiso-build" -A x64
+
+      - name: Build portable extractor
+        shell: pwsh
+        run: |
+          cmake --build "$env:RUNNER_TEMP\extract-xiso-build" --config Release --parallel 2
+
+      - name: Validate standalone executable
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP "extract-xiso-build\Release\extract-xiso.exe"
+          if (!(Test-Path $exe)) { throw "extract-xiso.exe was not produced." }
+          & $exe -v
+          if ($LASTEXITCODE -ne 0) { throw "extract-xiso.exe version check failed." }
+
+      - name: Upload portable Windows x64 extractor
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4-xiso-extractor-windows-x64
+          path: ${{ runner.temp }}/extract-xiso-build/Release/extract-xiso.exe
+          if-no-files-found: error
+          retention-days: 14
