@@ -82,8 +82,8 @@ jobs:
           except OSError:
               font = small = ImageFont.load_default()
           for text, y, f in [("SIMPSONS", 175, font), ("GAME RECOMP", 260, small), ("PS4 HOMEbrew", 330, small)]:
-              box = draw.textbbox((0, 0), text, font=f)
-              draw.text(((512 - (box[2] - box[0])) / 2, y), text, font=f, fill=(255, 255, 255))
+              width, height = draw.textsize(text, font=f)
+              draw.text(((512 - width) / 2, y), text, font=f, fill=(255, 255, 255))
           image.save(sys.argv[1], format="PNG", optimize=True)
           PY
 
