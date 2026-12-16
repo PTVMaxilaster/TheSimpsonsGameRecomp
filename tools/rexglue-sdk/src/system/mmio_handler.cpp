@@ -29,6 +29,11 @@ namespace rex::runtime {
 // of what writes watched memory.
 thread_local uintptr_t g_access_violation_pc = 0;
 
+// Read the per-thread fault PC through the defining translation unit. This
+// avoids Clang's optional weak TLS-init thunk for an extern thread_local
+// declaration, which the Orbis FSELF converter cannot resolve.
+uintptr_t GetAccessViolationPC() { return g_access_violation_pc; }
+
 MMIOHandler* MMIOHandler::global_handler_ = nullptr;
 
 MMIOHandler* MMIOHandler::global_handler() {
