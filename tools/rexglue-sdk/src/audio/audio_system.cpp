@@ -49,7 +49,9 @@ REXCVAR_DEFINE_INT32(
     audio_maxqframes, 8, "Audio",
     "Max buffered audio frames (range 4-64). Lower reduces latency but may cause stuttering.");
 
-REXCVAR_DECLARE(bool, audio_log_underruns);
+REXCVAR_DEFINE_BOOL(audio_log_underruns, false, "Audio",
+                    "Log how many played frames were silence because no frame was queued, and how "
+                    "many frames the game submitted were entirely silent (diagnostic)");
 
 REXCVAR_DEFINE_BOOL(audio_callback_pacing, true, "Audio",
                     "Ask the game for audio frames at the hardware's steady rate instead of as "
