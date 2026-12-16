@@ -430,6 +430,17 @@ jobs:
           grep -q '^CMAKE_EXE_LINKER_FLAGS:STRING=' "$RUNNER_TEMP/simpsons-orbis/CMakeCache.txt"
           sed -i '/^CMAKE_EXE_LINKER_FLAGS:STRING=/s|$| -Wl,--trace-symbol=__uflow|' "$RUNNER_TEMP/simpsons-orbis/CMakeCache.txt"
           grep -F -- '-Wl,--trace-symbol=__uflow' "$RUNNER_TEMP/simpsons-orbis/CMakeCache.txt"
+          # Build the shared runtime first and prove that its dynamic symbol
+          # table does not export musl's protected __uflow from static libc.a.
+          cmake --build "$RUNNER_TEMP/simpsons-orbis" --target rexruntime --parallel 2
+          RUNTIME_SO="$(find "$RUNNER_TEMP/simpsons-orbis" -type f -name 'librexruntime.so' -print -quit)"
+          test -n "$RUNTIME_SO"
+          test -s "$RUNTIME_SO"
+          llvm-readelf-22 --dyn-syms --wide "$RUNTIME_SO" | tee "$RUNNER_TEMP/simpsons-orbis/rexruntime-dynsym.txt"
+          if grep -Eq '[[:space:]]__uflow(@|$)' "$RUNNER_TEMP/simpsons-orbis/rexruntime-dynsym.txt"; then
+            echo "librexruntime.so must not export or import protected musl __uflow"
+            exit 1
+          fi
           cmake --build "$RUNNER_TEMP/simpsons-orbis" --target simpsons --parallel 2
 
           GAME_ELF="$RUNNER_TEMP/simpsons-orbis/simpsons"
