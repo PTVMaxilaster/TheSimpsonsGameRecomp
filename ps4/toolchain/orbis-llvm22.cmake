@@ -50,7 +50,10 @@ set(CMAKE_EXE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS} -Wl,-pie -Wl,-u,__uflow ${
 # implementation symbols must not be exported to the executable. In
 # particular, musl's protected __uflow cannot satisfy references from the
 # executable; the executable must resolve those against its own libc.a.
-set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS} -Wl,--exclude-libs,libc.a")
+# OpenOrbis shared libraries require crtlib.o: it supplies .data.sce_module_param,
+# __dso_handle and sceLibc. Without it create-fself cannot convert the runtime DSO
+# and dereferences the missing module-parameter section.
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS} -Wl,--exclude-libs,libc.a ${ORBIS_SDK_ROOT}/lib/crtlib.o")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS}")
 
 # Keep the C and C++ runtime archives grouped so cross-archive dependencies

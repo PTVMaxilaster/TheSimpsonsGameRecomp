@@ -81,6 +81,7 @@ jobs:
           test -n "$LINK_SCRIPT"
           SDK_ROOT="$(dirname "$LINK_SCRIPT")"
           test -f "$SDK_ROOT/lib/crt1.o"
+          test -f "$SDK_ROOT/lib/crtlib.o"
           echo "OO_SDK=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "OO_PS4_TOOLCHAIN=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "PS4_FIXINC=$GITHUB_WORKSPACE/ps4/toolchain/ps4-fixinc" >> "$GITHUB_ENV"
@@ -440,6 +441,8 @@ jobs:
           # Inspect the exact fresh DSO that the game target will link, never a stale copy.
           RUNTIME_SO="$RUNNER_TEMP/simpsons-orbis/rexglue-output/librexruntime.so"
           test -s "$RUNTIME_SO"
+          llvm-readelf-22 -S "$RUNTIME_SO" | tee "$RUNNER_TEMP/simpsons-package/runtime-sections.txt"
+          grep -Fq ".data.sce_module_param" "$RUNNER_TEMP/simpsons-package/runtime-sections.txt"
           llvm-readelf-22 --dyn-syms --wide "$RUNTIME_SO" | tee "$RUNNER_TEMP/simpsons-orbis/rexruntime-dynsym.txt"
           # OpenOrbis libc has no __cxa_thread_atexit_impl. The runtime must
           # provide the real pthread-key-backed implementation, not a weak import.
