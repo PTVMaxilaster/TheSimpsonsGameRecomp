@@ -452,7 +452,8 @@ jobs:
           "$OO_SDK/bin/linux/create-fself" \
             -in="$GAME_ELF" \
             -out="$RUNNER_TEMP/simpsons-package/eboot.bin" \
-            --eboot "eboot.bin" --paid 0x3800000000000011
+            --eboot "eboot.bin" --paid 0x3800000000000011 \
+            --library-path "$RUNNER_TEMP/simpsons-orbis/rexglue-output"
           test -s "$RUNNER_TEMP/simpsons-package/eboot.bin"
 
           llvm-readelf-22 -h -l -d "$RUNNER_TEMP/simpsons-package/eboot.bin" \
