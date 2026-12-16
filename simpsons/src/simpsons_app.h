@@ -55,6 +55,20 @@ class SimpsonsApp : public rex::ReXApp {
   }
 
   void OnConfigurePaths(rex::PathConfig& paths) override {
+#if REX_PLATFORM_ORBIS
+    // /app0 is read-only on PS4. Keep imported game content and editable
+    // configuration in the title's writable /data area instead.
+    if (paths.user_data_root.empty())
+      paths.user_data_root = "/data/simpsons";
+    if (paths.game_data_root.empty())
+      paths.game_data_root = paths.user_data_root / "game";
+    paths.config_path = paths.user_data_root / "simpsons.toml";
+
+    // Create the expected import directory on first launch. The runtime's
+    // missing-default.xex diagnostic tells the user what must be copied here.
+    std::error_code ec;
+    std::filesystem::create_directories(paths.game_data_root, ec);
+#endif
     const std::string quick = rex::cvar::GetFlagByName("quick_launch_level");
     const std::string preview = rex::cvar::GetFlagByName("mods_editor_preview");
     if (!quick.empty() && preview != "true") {
