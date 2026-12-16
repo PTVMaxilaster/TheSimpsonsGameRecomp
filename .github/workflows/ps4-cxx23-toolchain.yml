@@ -116,8 +116,11 @@ jobs:
           install -m 0644 libc-combined.a libc.a
           rm libc-combined.a
           llvm-ranlib-22 libc.a
-          llvm-nm-22 --defined-only libc.a | tee "$RUNNER_TEMP/openorbis-libc-defined.txt"
-          grep -Eq '[[:space:]]__uflow$' "$RUNNER_TEMP/openorbis-libc-defined.txt"
+          # Verify __uflow is a GLOBAL definition, not merely a local archive symbol.
+          llvm-nm-22 -A -g --defined-only libc.a | tee "$RUNNER_TEMP/openorbis-libc-global-defined.txt"
+          grep -Eq '[[:space:]]__uflow$' "$RUNNER_TEMP/openorbis-libc-global-defined.txt"
+          # Preserve the member-level binding/visibility evidence for the logs.
+          llvm-nm-22 -A --defined-only libc.a | grep -w "__uflow" | tee "$RUNNER_TEMP/openorbis-libc-uflow-members.txt"
           cat > "$RUNNER_TEMP/orbis-getdelim-probe.c" <<'C'
           #include <stdio.h>
           #include <stdlib.h>
@@ -127,7 +130,7 @@ jobs:
               return (int)getdelim(&line, &capacity, 10, stdin);
           }
           C
-          clang-22 --target=x86_64-pc-freebsd12-elf --sysroot="$OO_SDK" -march=btver2 -fPIC -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ -isystem "$PS4_FIXINC" -isystem "$OO_SDK/include" -fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,--script="$OO_SDK/link.x" -Wl,--eh-frame-hdr -Wl,-pie -L"$OO_SDK/lib" "$RUNNER_TEMP/orbis-getdelim-probe.c" -Wl,--start-group -lkernel -lc -lSceLibcInternal -Wl,--end-group "$OO_SDK/lib/crt1.o" -o "$RUNNER_TEMP/orbis-getdelim-probe"
+          clang-22 --target=x86_64-pc-freebsd12-elf --sysroot="$OO_SDK" -march=btver2 -fPIC -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ -isystem "$PS4_FIXINC" -isystem "$OO_SDK/include" -fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,--script="$OO_SDK/link.x" -Wl,--eh-frame-hdr -Wl,-pie -Wl,--trace-symbol=__uflow -Wl,-u,__uflow -L"$OO_SDK/lib" "$RUNNER_TEMP/orbis-getdelim-probe.c" -Wl,--start-group -lkernel -lc -lSceLibcInternal -Wl,--end-group "$OO_SDK/lib/crt1.o" -o "$RUNNER_TEMP/orbis-getdelim-probe"
           test -s "$RUNNER_TEMP/orbis-getdelim-probe"
           echo "OpenOrbis musl __uflow/getdelim link probe passed."
 
