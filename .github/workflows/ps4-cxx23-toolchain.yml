@@ -348,6 +348,14 @@ jobs:
             exit 1
           fi
 
+      - name: Restore integrated Simpsons Ninja build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/simpsons-orbis
+          key: ps4-simpsons-ninja-${{ runner.os }}-${{ hashFiles('ps4/toolchain/orbis-llvm22.cmake', 'simpsons/CMakeLists.txt', 'ps4/mesa-link.cmake', 'tools/rexglue-sdk/CMakeLists.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ps4-simpsons-ninja-${{ runner.os }}-${{ hashFiles('ps4/toolchain/orbis-llvm22.cmake', 'simpsons/CMakeLists.txt', 'ps4/mesa-link.cmake', 'tools/rexglue-sdk/CMakeLists.txt') }}-
+
       - name: Configure and build integrated Simpsons PS4 executable
         shell: bash
         run: |
@@ -392,6 +400,13 @@ jobs:
             | tee "$RUNNER_TEMP/simpsons-package/librexruntime-readelf.txt"
           test -s "$RUNNER_TEMP/simpsons-package/eboot.bin"
           test -s "$RUNNER_TEMP/simpsons-package/librexruntime.so"
+
+      - name: Save integrated Simpsons Ninja build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/simpsons-orbis
+          key: ps4-simpsons-ninja-${{ runner.os }}-${{ hashFiles('ps4/toolchain/orbis-llvm22.cmake', 'simpsons/CMakeLists.txt', 'ps4/mesa-link.cmake', 'tools/rexglue-sdk/CMakeLists.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload integrated Simpsons FSELF and runtime
         uses: actions/upload-artifact@v4
