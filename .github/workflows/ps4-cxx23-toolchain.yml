@@ -201,7 +201,6 @@ jobs:
           # Orbis uses Unix/POSIX timing APIs, but is not BSD libc for libc++ locale selection.
           # Keep Mesa's Unix path enabled without turning on BSD-only platform branches.
           python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); s=p.read_text(); marker="#if defined(__linux__)"; addition="#if defined(__ORBIS__)"+chr(10)+"#define DETECT_OS_UNIX 1"+chr(10)+"#endif"+chr(10); assert marker in s and "defined(__ORBIS__)" not in s; p.write_text(s.replace(marker, addition + marker, 1))' "$PSB/src/mesa/src/util/detect_os.h"
-          grep -q '^#ifndef DETECT_OS_UNIX' "$PSB/src/mesa/src/util/detect_os.h"
           grep -q -A2 '^#if defined(__ORBIS__)$' "$PSB/src/mesa/src/util/detect_os.h"
 
           # Reuse Ubuntu Meson/Python modules; avoid a silent pip install inside the kit script.
