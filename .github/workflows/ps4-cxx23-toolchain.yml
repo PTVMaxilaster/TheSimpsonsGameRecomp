@@ -472,18 +472,19 @@ jobs:
           test -s "$RUNTIME_SO"
 
           # The executable imports the module "librexruntime", whose Orbis
-          # library filename is librexruntime.prx. A normal ELF .so is only
-          # suitable as create-fself's symbol source; convert it to a PRX for
-          # the PS4 dynamic loader before publishing the installable payload.
+          # library filename is librexruntime.prx. Game PRXs are staged under
+          # sce_module/ for the PS4 title loader; a normal ELF .so is only the
+          # symbol source used during conversion, not the shipped library.
+          mkdir -p "$RUNNER_TEMP/simpsons-package/sce_module"
           "$OO_SDK/bin/linux/create-fself" \
             -in="$RUNTIME_SO" \
             -out="$RUNNER_TEMP/librexruntime.oelf" \
-            --lib "$RUNNER_TEMP/simpsons-package/librexruntime.prx" \
+            --lib "$RUNNER_TEMP/simpsons-package/sce_module/librexruntime.prx" \
             --libname "librexruntime"
-          test -s "$RUNNER_TEMP/simpsons-package/librexruntime.prx"
+          test -s "$RUNNER_TEMP/simpsons-package/sce_module/librexruntime.prx"
 
           cp "$RUNNER_TEMP/simpsons-orbis/simpsons-modkit.json" "$RUNNER_TEMP/simpsons-package/"
-          llvm-readelf-22 -h -l -d "$RUNNER_TEMP/simpsons-package/librexruntime.prx" \
+          llvm-readelf-22 -h -l -d "$RUNNER_TEMP/simpsons-package/sce_module/librexruntime.prx" \
             | tee "$RUNNER_TEMP/simpsons-package/librexruntime-readelf.txt"
           grep -q "FreeBSD" "$RUNNER_TEMP/simpsons-package/librexruntime-readelf.txt"
           test -s "$RUNNER_TEMP/simpsons-package/eboot.bin"
