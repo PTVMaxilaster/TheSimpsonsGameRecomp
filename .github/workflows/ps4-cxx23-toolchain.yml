@@ -176,9 +176,9 @@ jobs:
           # The compiler target is FreeBSD-shaped, but OpenOrbis libc is not FreeBSD libc.
           # libc++ was built with -U__FreeBSD__ so it selects its musl locale backend; make
           # Mesa use the same ABI view or libc++ includes call unavailable *printf_l APIs.
-          sed -i "s/'-D__BSD_VISIBLE', '-D_BSD_SOURCE',/'-D__BSD_VISIBLE', '-D_BSD_SOURCE', '-U__FreeBSD__', '-DDETECT_OS_UNIX=1',/" tools/ps4-kit/gpu/build-mesa.sh
+          sed -i "s/'-D__BSD_VISIBLE', '-D_BSD_SOURCE',/'-D__BSD_VISIBLE', '-D_BSD_SOURCE', '-U__FreeBSD__', '-DDETECT_OS_POSIX=1',/" tools/ps4-kit/gpu/build-mesa.sh
           grep -q "'-U__FreeBSD__'" tools/ps4-kit/gpu/build-mesa.sh
-          grep -q "'-DDETECT_OS_UNIX=1'" tools/ps4-kit/gpu/build-mesa.sh
+          grep -q "'-DDETECT_OS_POSIX=1'" tools/ps4-kit/gpu/build-mesa.sh
 
           # Use the pinned Mesa release archive instead of cloning GitLab's full history.
           # The patch series only needs the exact 26.0.8 source tree; create a local baseline
@@ -199,10 +199,8 @@ jobs:
           sed -i '/^#include <stdarg.h>/a #include "util/u_process.h"' "$PSB/src/mesa/src/util/log.c"
           grep -q '^#include "util/u_process.h"' "$PSB/src/mesa/src/util/log.c"
 
-          # Orbis uses Unix/POSIX timing APIs, but is not BSD libc for libc++ locale selection.
-          # Keep Mesa's Unix path enabled without turning on BSD-only platform branches.
-          python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); s=p.read_text(); marker="#if defined(__linux__)"; addition="#if defined(__ORBIS__)"+chr(10)+"#define DETECT_OS_UNIX 1"+chr(10)+"#endif"+chr(10); assert marker in s and "defined(__ORBIS__)" not in s; p.write_text(s.replace(marker, addition + marker, 1))' "$PSB/src/mesa/src/util/detect_os.h"
-          grep -q -A2 '^#if defined(__ORBIS__)$' "$PSB/src/mesa/src/util/detect_os.h"
+          # Mesa os_time.c selects DETECT_OS_POSIX_LITE, not DETECT_OS_UNIX.
+          # build-mesa.sh receives DETECT_OS_POSIX=1 so detect_os.h derives POSIX_LITE=1.
 
           # Let ps4-kit create its isolated venv and install Meson >=1.4, as Mesa 26.0.8 requires.
           PSB="$PSB" OPENORBIS="$OO_SDK" PS4_SYSROOT="$PS4_SYSROOT" \
