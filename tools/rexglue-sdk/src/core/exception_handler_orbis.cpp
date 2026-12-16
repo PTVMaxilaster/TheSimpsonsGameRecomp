@@ -13,8 +13,8 @@
 
 #include <signal.h>
 #include <ucontext.h>
-#include <machine/fpu.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <utility>
@@ -29,9 +29,18 @@ static_assert(offsetof(ucontext_t, uc_mcontext) == 0x40,
               "PS4 ucontext_t machine-context offset changed");
 static_assert(offsetof(mcontext_t, mc_rip) == 20 * sizeof(long),
               "PS4 mcontext_t register layout changed");
-static_assert(offsetof(savefpu, sv_xmm) == 160,
+// OpenOrbis exposes mc_fpstate as an aligned 512-byte FXSAVE image
+// (long[64]) but does not ship the FreeBSD FPU layout header.
+struct alignas(16) OrbisFxSaveState {
+  uint8_t legacy_state[160];
+  uint8_t xmm_registers[16][16];
+  uint8_t reserved[96];
+};
+static_assert(offsetof(OrbisFxSaveState, xmm_registers) == 160,
               "PS4 FXSAVE XMM offset changed");
-static_assert(sizeof(savefpu) <= sizeof(mcontext_t{}.mc_fpstate),
+static_assert(sizeof(OrbisFxSaveState) == 512,
+              "PS4 FXSAVE image size changed");
+static_assert(sizeof(OrbisFxSaveState) <= sizeof(mcontext_t{}.mc_fpstate),
               "PS4 FXSAVE state no longer fits mc_fpstate");
 
 namespace {
@@ -65,7 +74,7 @@ static void ExceptionHandlerCallback(int signal_number, siginfo_t* signal_info,
   thread_context.r14 = static_cast<uint64_t>(mcontext.mc_r14);
   thread_context.r15 = static_cast<uint64_t>(mcontext.mc_r15);
 
-  auto* fpstate = reinterpret_cast<savefpu*>(mcontext.mc_fpstate);
+  auto* fpstate = reinterpret_cast<OrbisFxSaveState*>(mcontext.mc_fpstate);
   std::memcpy(thread_context.xmm_registers, fpstate->sv_xmm,
               sizeof(thread_context.xmm_registers));
 
