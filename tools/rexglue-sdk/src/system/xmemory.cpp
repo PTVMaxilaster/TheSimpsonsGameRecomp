@@ -52,7 +52,7 @@ REXCVAR_DEFINE_INT32(watch_fault_writer_stats, 0, "Memory",
                      "the host instructions that caused the most (0 = off)");
 
 namespace rex::runtime {
-extern thread_local uintptr_t g_access_violation_pc;
+uintptr_t GetAccessViolationPC();
 }  // namespace rex::runtime
 
 namespace rex::memory {
@@ -528,8 +528,9 @@ bool Memory::AccessViolationCallback(std::unique_lock<std::recursive_mutex> glob
     uint64_t fault_ticks = rex::chrono::Clock::QueryHostTickCount() - fault_start_tick;
     if (int32_t stats_interval = REXCVAR_GET(watch_fault_writer_stats); stats_interval > 0) {
       // Under the global lock (the callback runs with it).
-      ++g_watch_fault_pcs[rex::runtime::g_access_violation_pc];
-      g_watch_fault_pc_addresses[rex::runtime::g_access_violation_pc] =
+      const uintptr_t fault_pc = rex::runtime::GetAccessViolationPC();
+      ++g_watch_fault_pcs[fault_pc];
+      g_watch_fault_pc_addresses[fault_pc] =
           physical_heap->GetPhysicalAddress(virtual_address);
       if (++g_watch_fault_pcs_total % uint64_t(stats_interval) == 0) {
         std::vector<std::pair<uint32_t, uintptr_t>> top;
