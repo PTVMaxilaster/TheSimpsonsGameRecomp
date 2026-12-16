@@ -75,7 +75,7 @@ jobs:
           import sys
           image = Image.new("RGB", (512, 512), (247, 190, 35))
           draw = ImageDraw.Draw(image)
-          draw.rounded_rectangle((24, 24, 488, 488), radius=54, fill=(35, 38, 48), outline=(255, 222, 90), width=12)
+          draw.rectangle((24, 24, 488, 488), fill=(35, 38, 48), outline=(255, 222, 90), width=12)
           try:
               font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 56)
               small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 30)
