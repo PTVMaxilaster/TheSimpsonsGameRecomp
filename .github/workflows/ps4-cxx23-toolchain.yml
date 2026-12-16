@@ -187,6 +187,19 @@ jobs:
           install -D "$CONFIG_SITE" "$PS4_LIBCXX/include/c++/v1/__config_site"
           test -s "$PS4_LIBCXX/include/c++/v1/__config_site"
 
+      - name: Restore PS4 Mesa and ReXGlue build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/ps4kit-build
+            ${{ runner.temp }}/rexglue-orbis
+            ${{ runner.temp }}/rexglue-ui-orbis
+            ${{ runner.temp }}/rexglue-graphics-orbis
+            ${{ github.workspace }}/tools/rexglue-sdk/out/orbis-amd64
+          key: ps4-orbis-deps-${{ runner.os }}-${{ hashFiles('ps4/toolchain/orbis-llvm22.cmake', 'tools/ps4-kit/gpu/build-mesa.sh', 'tools/ps4-kit/gpu/mesa-patches/*.patch', 'tools/ps4-kit/toolchain/**', 'tools/rexglue-sdk/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ps4-orbis-deps-${{ runner.os }}-${{ hashFiles('ps4/toolchain/orbis-llvm22.cmake', 'tools/ps4-kit/gpu/build-mesa.sh', 'tools/ps4-kit/gpu/mesa-patches/*.patch', 'tools/ps4-kit/toolchain/**', 'tools/rexglue-sdk/**') }}-
+
       - name: Prepare ps4-kit sysroot and build static zlib plus Mesa RADV
         shell: bash
         run: |
@@ -203,15 +216,17 @@ jobs:
           cp "$PS4_LIBCXX/lib/libc++.a" "$PS4_LIBCXX/lib/libc++abi.a" "$PS4_SYSROOT/lib/"
           bash tools/ps4-kit/toolchain/prepare-sysroot.sh
 
-          git clone --depth 1 --branch v1.3.2 https://github.com/madler/zlib.git "$PSB/src/zlib"
-          ZLIB_FLAGS="--target=x86_64-pc-freebsd12-elf -march=btver2 -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D_GNU_SOURCE -U__FreeBSD__ -isysroot $OO_SDK -isystem $PS4_SYSROOT/libc-overlay -isystem $OO_SDK/include"
-          (
-            cd "$PSB/src/zlib"
-            ZLIB_LINK_FLAGS="-fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,-pie -Wl,--eh-frame-hdr -Wl,--script=$OO_SDK/link.x -L$OO_SDK/lib $OO_SDK/lib/crt1.o -lkernel -lc -lclang_rt.builtins-x86_64 -lSceLibcInternal"
-            CC=clang-22 AR=llvm-ar-22 RANLIB=llvm-ranlib-22 CFLAGS="$ZLIB_FLAGS" LDFLAGS="$ZLIB_LINK_FLAGS" ./configure --static --prefix="$PS4_SYSROOT"
-            make -j2
-            make install
-          )
+          if [ ! -s "$PS4_SYSROOT/lib/libz.a" ]; then
+            git clone --depth 1 --branch v1.3.2 https://github.com/madler/zlib.git "$PSB/src/zlib"
+            ZLIB_FLAGS="--target=x86_64-pc-freebsd12-elf -march=btver2 -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D_GNU_SOURCE -U__FreeBSD__ -isysroot $OO_SDK -isystem $PS4_SYSROOT/libc-overlay -isystem $OO_SDK/include"
+            (
+              cd "$PSB/src/zlib"
+              ZLIB_LINK_FLAGS="-fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,-pie -Wl,--eh-frame-hdr -Wl,--script=$OO_SDK/link.x -L$OO_SDK/lib $OO_SDK/lib/crt1.o -lkernel -lc -lclang_rt.builtins-x86_64 -lSceLibcInternal"
+              CC=clang-22 AR=llvm-ar-22 RANLIB=llvm-ranlib-22 CFLAGS="$ZLIB_FLAGS" LDFLAGS="$ZLIB_LINK_FLAGS" ./configure --static --prefix="$PS4_SYSROOT"
+              make -j2
+              make install
+            )
+          fi
           test -s "$PS4_SYSROOT/lib/libz.a"
 
           echo "PSB=$PSB" >> "$GITHUB_ENV"
@@ -230,29 +245,268 @@ jobs:
           grep -q "'-DDETECT_OS_BSD=1'" tools/ps4-kit/gpu/build-mesa.sh
           grep -q "'-DDETECT_OS_POSIX=1'" tools/ps4-kit/gpu/build-mesa.sh
 
-          # Use the pinned Mesa release archive instead of cloning GitLab's full history.
-          # The patch series only needs the exact 26.0.8 source tree; create a local baseline
-          # commit/tag so ps4-kit can apply its format-patch series and compute the build ID.
-          curl -fL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 300 \
-            https://gitlab.freedesktop.org/mesa/mesa/-/archive/mesa-26.0.8/mesa-mesa-26.0.8.tar.gz \
-            -o "$PSB/mesa-26.0.8.tar.gz"
-          mkdir -p "$PSB/src/mesa"
-          tar -xzf "$PSB/mesa-26.0.8.tar.gz" --strip-components=1 -C "$PSB/src/mesa"
-          git -C "$PSB/src/mesa" init -q -b ps4-kit
-          git -C "$PSB/src/mesa" config user.name ps4-kit
-          git -C "$PSB/src/mesa" config user.email ps4-kit@localhost
-          git -C "$PSB/src/mesa" add -A
-          git -C "$PSB/src/mesa" commit -q -m "Mesa 26.0.8 baseline"
-          git -C "$PSB/src/mesa" tag mesa-26.0.8
-          git -C "$PSB/src/mesa" am -q "$GITHUB_WORKSPACE"/tools/ps4-kit/gpu/mesa-patches/*.patch
+          # Reuse the pinned and patched Mesa source tree from the dependency cache.
+          # Only bootstrap the 26.0.8 source tree on a cache miss.
+          if [ ! -d "$PSB/src/mesa/.git" ]; then
+            curl -fL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 300 \
+              https://gitlab.freedesktop.org/mesa/mesa/-/archive/mesa-26.0.8/mesa-mesa-26.0.8.tar.gz \
+              -o "$PSB/mesa-26.0.8.tar.gz"
+            mkdir -p "$PSB/src/mesa"
+            tar -xzf "$PSB/mesa-26.0.8.tar.gz" --strip-components=1 -C "$PSB/src/mesa"
+            git -C "$PSB/src/mesa" init -q -b ps4-kit
+            git -C "$PSB/src/mesa" config user.name ps4-kit
+            git -C "$PSB/src/mesa" config user.email ps4-kit@localhost
+            git -C "$PSB/src/mesa" add -A
+            git -C "$PSB/src/mesa" commit -q -m "Mesa 26.0.8 baseline"
+            git -C "$PSB/src/mesa" tag mesa-26.0.8
+            git -C "$PSB/src/mesa" am -q "$GITHUB_WORKSPACE"/tools/ps4-kit/gpu/mesa-patches/*.patch
+          fi
           grep -q '^#include <stdarg.h>' "$PSB/src/mesa/src/util/log.c"
-          sed -i '/^#include <stdarg.h>/a #include "util/u_process.h"' "$PSB/src/mesa/src/util/log.c"
+          if ! grep -q '^#include "util/u_process.h"' "$PSB/src/mesa/src/util/log.c"; then
+            sed -i '/^#include <stdarg.h>/a #include "util/u_process.h"' "$PSB/src/mesa/src/util/log.c"
+          fi
           grep -q '^#include "util/u_process.h"' "$PSB/src/mesa/src/util/log.c"
 
-          # OpenOrbis can satisfy Meson's qsort_s link probe without exposing
-          # the Annex K declaration. Select Mesa's qsort_r TLS fallback on Orbis.
-          grep -q '^#elif HAVE_QSORT_S' "$PSB/src/mesa/src/util/u_qsort.h"
-          python3 -c 'from pathlib import Path; p=Path("'"$PSB/src/mesa/src/util/u_qsort.h"'"); s=p.read_text(); old="#elif HAVE_QSORT_S"; new="#elif HAVE_QSORT_S && !defined(__ORBIS__)"; assert s.count(old) == 1; p.write_text(s.replace(old, new, 1))'
+          # Keep Mesa's qsort_r TLS fallback selected on Orbis, including restored trees.
+          if grep -q '^#elif HAVE_QSORT_S
+
+          # Mesa os_time.c selects DETECT_OS_POSIX_LITE, not DETECT_OS_UNIX.
+          # build-mesa.sh receives DETECT_OS_POSIX=1 so detect_os.h derives POSIX_LITE=1.
+
+          # Let ps4-kit create its isolated venv and install Meson >=1.4, as Mesa 26.0.8 requires.
+          PSB="$PSB" OPENORBIS="$OO_SDK" PS4_SYSROOT="$PS4_SYSROOT" \
+            PS4_MESA_BUILD="$PS4_MESA_BUILD" CLANG_VER=22 JOBS=2 \
+            bash -x tools/ps4-kit/gpu/build-mesa.sh
+
+      - name: Link static Mesa RADV and PS4 VideoOut WSI probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S ps4/probe/mesa-link -B "$RUNNER_TEMP/ps4-mesa-link-probe" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps4/toolchain/orbis-llvm22.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREXGLUE_PLATFORM_ORBIS=ON
+          cmake --build "$RUNNER_TEMP/ps4-mesa-link-probe" --parallel 2
+          test -s "$RUNNER_TEMP/ps4-mesa-link-probe/ps4_mesa_link_probe"
+          # The raw lld output uses System V OSABI; create-fself stamps the
+          # final Orbis/FreeBSD executable ABI, as it does for the real eboot.
+          "$OO_SDK/bin/linux/create-fself" \
+            -in="$RUNNER_TEMP/ps4-mesa-link-probe/ps4_mesa_link_probe" \
+            -out="$RUNNER_TEMP/ps4-mesa-link-probe/eboot.bin" \
+            --eboot "eboot.bin" --paid 0x3800000000000011
+          test -s "$RUNNER_TEMP/ps4-mesa-link-probe/eboot.bin"
+          llvm-readelf-22 -h "$RUNNER_TEMP/ps4-mesa-link-probe/eboot.bin" | tee "$RUNNER_TEMP/ps4-mesa-link-probe/elf-header.txt"
+          grep -q "FreeBSD" "$RUNNER_TEMP/ps4-mesa-link-probe/elf-header.txt"
+
+      - name: Compile C++23 PS4 smoke executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          clang++-22 --target=x86_64-pc-freebsd12-elf -march=btver2 -fshort-wchar -std=c++23 -fPIC -funwind-tables \
+            -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ \
+            -isysroot "$OO_SDK" -nostdinc++ \
+            -isystem "$PS4_LIBCXX/include/c++/v1" -isystem "$PS4_FIXINC" -isystem "$OO_SDK/include" \
+            -c ps4/probe/cxx23.cpp -o "$RUNNER_TEMP/out/cxx23.o"
+          ld.lld-22 -m elf_x86_64 -pie --script "$OO_SDK/link.x" --eh-frame-hdr \
+            -L"$OO_SDK/lib" "$RUNNER_TEMP/out/cxx23.o" -lc -lkernel \
+            "$PS4_LIBCXX/lib/libc++.a" "$OO_SDK/lib/libunwind.a" "$OO_SDK/lib/crt1.o" \
+            -o "$RUNNER_TEMP/out/cxx23.elf"
+          "$OO_SDK/bin/linux/create-fself" -in="$RUNNER_TEMP/out/cxx23.elf" \
+            -out="$RUNNER_TEMP/out/eboot.bin" --eboot "eboot.bin" --paid 0x3800000000000011
+          test -s "$RUNNER_TEMP/out/eboot.bin"
+          test -s "$PS4_LIBCXX/lib/libc++.a"
+
+      - name: Compile and link OpenOrbis VideoOut ABI probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/videoout"
+          clang-22 --target=x86_64-pc-freebsd12-elf -march=btver2 -fPIC -funwind-tables \
+            -D__PS4__ -DPS4 -D__ORBIS__ -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ \
+            -isysroot "$OO_SDK" -isystem "$OO_SDK/include" \
+            -c ps4/probe/videoout.c -o "$RUNNER_TEMP/videoout/videoout.o"
+          ld.lld-22 -m elf_x86_64 -pie --script "$OO_SDK/link.x" --eh-frame-hdr \
+            -L"$OO_SDK/lib" "$RUNNER_TEMP/videoout/videoout.o" \
+            -lc -lkernel -lSceVideoOut "$OO_SDK/lib/crt1.o" \
+            -o "$RUNNER_TEMP/videoout/videoout.elf"
+          "$OO_SDK/bin/linux/create-fself" -in="$RUNNER_TEMP/videoout/videoout.elf" \
+            -out="$RUNNER_TEMP/videoout/videoout-eboot.bin" --eboot "eboot.bin" --paid 0x3800000000000011
+          test -s "$RUNNER_TEMP/videoout/videoout-eboot.bin"
+
+      - name: Configure ReXGlue for Orbis
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S tools/rexglue-sdk -B "$RUNNER_TEMP/rexglue-orbis" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps4/toolchain/orbis-llvm22.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREXGLUE_PLATFORM_ORBIS=ON \
+            -DREXGLUE_ENABLE_TRACY=OFF \
+            -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
+            -DREXGLUE_ENABLE_TESTS=OFF \
+            -DREXGLUE_BUILD_CORE_ONLY=ON \
+            -DREXGLUE_BUILD_INPUT_ONLY=ON \
+            -DREXGLUE_BUILD_AUDIO_ORBIS_ONLY=ON
+      - name: Build ReXGlue core, Orbis input and native audio/XMA
+        # Compile-only gates for scePad and native sceAudioOut/XMA objects; no hardware test is implied.
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build "$RUNNER_TEMP/rexglue-orbis" --target rexcore rexinput rexaudio_orbis --parallel 2
+      - name: Build ReXGlue PS4 UI and Vulkan backend in parallel
+        # UI and graphics use isolated build trees; both depend only on the already-built SDK/runtime.
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p "$RUNNER_TEMP/parallel-logs"
+
+          (
+            set -euo pipefail
+            cmake -S tools/rexglue-sdk -B "$RUNNER_TEMP/rexglue-ui-orbis" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps4/toolchain/orbis-llvm22.cmake" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DREXGLUE_PLATFORM_ORBIS=ON \
+              -DREXGLUE_ENABLE_TRACY=OFF \
+              -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
+              -DREXGLUE_ENABLE_TESTS=OFF \
+              -DREXGLUE_BUILD_CORE_ONLY=OFF \
+              -DREXGLUE_BUILD_UI_ONLY=ON \
+              -DREXGLUE_USE_VULKAN=ON
+            cmake --build "$RUNNER_TEMP/rexglue-ui-orbis" --target rexui rexui_ps4_entrypoint_check --parallel 2
+          ) > "$RUNNER_TEMP/parallel-logs/ui.log" 2>&1 &
+          ui_pid=$!
+
+          (
+            set -euo pipefail
+            cmake -S tools/rexglue-sdk -B "$RUNNER_TEMP/rexglue-graphics-orbis" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps4/toolchain/orbis-llvm22.cmake" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DREXGLUE_PLATFORM_ORBIS=ON \
+              -DREXGLUE_ENABLE_TRACY=OFF \
+              -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
+              -DREXGLUE_BUILD_CORE_ONLY=OFF \
+              -DREXGLUE_BUILD_GRAPHICS_ONLY=ON \
+              -DREXGLUE_USE_VULKAN=ON
+            cmake --build "$RUNNER_TEMP/rexglue-graphics-orbis" --target rexgraphics --parallel 2
+          ) > "$RUNNER_TEMP/parallel-logs/graphics.log" 2>&1 &
+          graphics_pid=$!
+
+          set +e
+          wait "$ui_pid"
+          ui_status=$?
+          wait "$graphics_pid"
+          graphics_status=$?
+          set -e
+
+          echo "===== ReXGlue UI log ====="
+          cat "$RUNNER_TEMP/parallel-logs/ui.log"
+          echo "===== ReXGlue Vulkan graphics log ====="
+          cat "$RUNNER_TEMP/parallel-logs/graphics.log"
+
+          if [ "$ui_status" -ne 0 ] || [ "$graphics_status" -ne 0 ]; then
+            echo "Parallel compile failed: UI=$ui_status Vulkan=$graphics_status"
+            exit 1
+          fi
+
+      - name: Restore integrated Simpsons Ninja build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/simpsons-orbis
+          key: ps4-simpsons-ninja-${{ runner.os }}-${{ hashFiles('ps4/toolchain/orbis-llvm22.cmake', 'simpsons/CMakeLists.txt', 'ps4/mesa-link.cmake', 'tools/rexglue-sdk/CMakeLists.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ps4-simpsons-ninja-${{ runner.os }}-${{ hashFiles('ps4/toolchain/orbis-llvm22.cmake', 'simpsons/CMakeLists.txt', 'ps4/mesa-link.cmake', 'tools/rexglue-sdk/CMakeLists.txt') }}-
+
+      - name: Configure and build integrated Simpsons PS4 executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S simpsons -B "$RUNNER_TEMP/simpsons-orbis" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps4/toolchain/orbis-llvm22.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREXSDK_DIR="$GITHUB_WORKSPACE/tools/rexglue-sdk" \
+            -DREXGLUE_PLATFORM_ORBIS=ON \
+            -DREXGLUE_ENABLE_TRACY=OFF \
+            -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
+            -DREXGLUE_ENABLE_TESTS=OFF \
+            -DREXGLUE_USE_VULKAN=ON \
+            -DREXGLUE_USE_D3D11=OFF \
+            -DREXGLUE_USE_D3D12=OFF \
+            -DSIMPSONS_X86_MARCH=btver2 \
+            -DPS4_MESA_BUILD="$PS4_MESA_BUILD" \
+            -DPS4_MESA_SRC="$PS4_MESA_SRC" \
+            -DPS4_MESA_ZLIB_LIBRARY="$PS4_MESA_ZLIB_LIBRARY"
+          # Trace the exact archive definition/reference selected by lld.
+          llvm-nm-22 -A --defined-only "$OO_SDK/lib/libc.a" | grep "__uflow"
+          test "$(grep -c " -o simpsons" "$RUNNER_TEMP/simpsons-orbis/build.ninja")" -eq 1
+          sed -i "s/ -o simpsons/ -Wl,--trace-symbol=__uflow -o simpsons/" "$RUNNER_TEMP/simpsons-orbis/build.ninja"
+          cmake --build "$RUNNER_TEMP/simpsons-orbis" --target simpsons --parallel 2
+
+          GAME_ELF="$RUNNER_TEMP/simpsons-orbis/simpsons"
+          test -s "$GAME_ELF"
+          mkdir -p "$RUNNER_TEMP/simpsons-package"
+          "$OO_SDK/bin/linux/create-fself" \
+            -in="$GAME_ELF" \
+            -out="$RUNNER_TEMP/simpsons-package/eboot.bin" \
+            --eboot "eboot.bin" --paid 0x3800000000000011
+          test -s "$RUNNER_TEMP/simpsons-package/eboot.bin"
+
+          llvm-readelf-22 -h -l -d "$RUNNER_TEMP/simpsons-package/eboot.bin" \
+            | tee "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
+          grep -q "FreeBSD" "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
+          grep -q "librexruntime.so" "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
+
+          RUNTIME_SO="$(find "$RUNNER_TEMP/simpsons-orbis" -type f -name 'librexruntime.so' -print -quit)"
+          test -n "$RUNTIME_SO"
+          test -s "$RUNTIME_SO"
+          cp "$RUNTIME_SO" "$RUNNER_TEMP/simpsons-package/librexruntime.so"
+          cp "$RUNNER_TEMP/simpsons-orbis/simpsons-modkit.json" "$RUNNER_TEMP/simpsons-package/"
+          llvm-readelf-22 -h -d "$RUNNER_TEMP/simpsons-package/librexruntime.so" \
+            | tee "$RUNNER_TEMP/simpsons-package/librexruntime-readelf.txt"
+          test -s "$RUNNER_TEMP/simpsons-package/eboot.bin"
+          test -s "$RUNNER_TEMP/simpsons-package/librexruntime.so"
+
+      - name: Save PS4 Mesa and ReXGlue build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/ps4kit-build
+            ${{ runner.temp }}/rexglue-orbis
+            ${{ runner.temp }}/rexglue-ui-orbis
+            ${{ runner.temp }}/rexglue-graphics-orbis
+            ${{ github.workspace }}/tools/rexglue-sdk/out/orbis-amd64
+          key: ps4-orbis-deps-${{ runner.os }}-${{ hashFiles('ps4/toolchain/orbis-llvm22.cmake', 'tools/ps4-kit/gpu/build-mesa.sh', 'tools/ps4-kit/gpu/mesa-patches/*.patch', 'tools/ps4-kit/toolchain/**', 'tools/rexglue-sdk/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Save integrated Simpsons Ninja build cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/simpsons-orbis
+          key: ps4-simpsons-ninja-${{ runner.os }}-${{ hashFiles('ps4/toolchain/orbis-llvm22.cmake', 'simpsons/CMakeLists.txt', 'ps4/mesa-link.cmake', 'tools/rexglue-sdk/CMakeLists.txt') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload integrated Simpsons FSELF and runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4-simpsons-integrated-fself
+          path: ${{ runner.temp }}/simpsons-package/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload C++23 runtime and native smoke eboot
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4-cxx23-runtime-smoke
+          path: |
+            ${{ runner.temp }}/out/eboot.bin
+            ${{ runner.temp }}/videoout/videoout-eboot.bin
+            ${{ runner.temp }}/work/libcxx-ps4/lib/libc++.a
+            ${{ runner.temp }}/work/libcxx-ps4/lib/libc++abi.a
+            ${{ runner.temp }}/work/libcxx-ps4/include/c++/v1/
+          if-no-files-found: error
+          retention-days: 14
+ "$PSB/src/mesa/src/util/u_qsort.h"; then
+            python3 -c 'from pathlib import Path; p=Path("'"$PSB/src/mesa/src/util/u_qsort.h"'"); s=p.read_text(); old="#elif HAVE_QSORT_S"; new="#elif HAVE_QSORT_S && !defined(__ORBIS__)"; assert s.count(old) == 1; p.write_text(s.replace(old, new, 1))'
+          fi
           grep -Fq "#elif HAVE_QSORT_S && !defined(__ORBIS__)" "$PSB/src/mesa/src/util/u_qsort.h"
 
           # Mesa os_time.c selects DETECT_OS_POSIX_LITE, not DETECT_OS_UNIX.
