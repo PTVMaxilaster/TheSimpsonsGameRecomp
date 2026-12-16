@@ -109,12 +109,16 @@ endif()
 
 rexglue_setup_target(simpsons)
 
-# Orbis uses ps4-kit’s statically linked RADV and its VideoOut swapchain WSI.
-# Keep this scoped to the final game executable; the generic ReXGlue UI compile
-# gate intentionally does not pull in Mesa or the console presenter.
+# Orbis' Vulkan UI backend lives in librexruntime.so, not in the title
+# executable. Its calls to ps4kit::vk_get_instance_proc_addr() must therefore
+# resolve inside that DSO; putting the WSI/RADV only in simpsons leaves an
+# unresolved import in librexruntime.so which create-fself cannot package.
 if(REXGLUE_PLATFORM_ORBIS OR CMAKE_SYSTEM_NAME STREQUAL "Orbis")
+    if(NOT TARGET rexruntime)
+        message(FATAL_ERROR "The Orbis ReXGlue runtime target is required for PS4 Vulkan WSI")
+    endif()
     include("${CMAKE_CURRENT_SOURCE_DIR}/../ps4/mesa-link.cmake")
-    simpsons_link_ps4_mesa(simpsons)
+    simpsons_link_ps4_mesa(rexruntime)
 endif()
 # Keep the public SDK headers on handwritten adapters. Propagating their include
 # paths to every recompiled function would rebuild the whole game when the kit
