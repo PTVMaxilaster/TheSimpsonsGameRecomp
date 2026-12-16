@@ -412,7 +412,9 @@ jobs:
           cmake -S simpsons -B "$RUNNER_TEMP/simpsons-orbis" -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps4/toolchain/orbis-llvm22.cmake" \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SHARED_LINKER_FLAGS:STRING="-fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,--script=$OO_SDK/link.x -Wl,--eh-frame-hdr -L$OO_SDK/lib -L$PS4_LIBCXX/lib -Wl,--exclude-libs,libc.a" \
             -DREXSDK_DIR="$GITHUB_WORKSPACE/tools/rexglue-sdk" \
+            -DREXGLUE_OUTPUT_DIR="$RUNNER_TEMP/simpsons-orbis/rexglue-output" \
             -DREXGLUE_PLATFORM_ORBIS=ON \
             -DREXGLUE_ENABLE_TRACY=OFF \
             -DREXGLUE_ENABLE_PERF_COUNTERS=OFF \
@@ -433,8 +435,9 @@ jobs:
           # Build the shared runtime first and prove that its dynamic symbol
           # table does not export musl's protected __uflow from static libc.a.
           cmake --build "$RUNNER_TEMP/simpsons-orbis" --target rexruntime --parallel 2
-          RUNTIME_SO="$(find "$RUNNER_TEMP/simpsons-orbis" -type f -name 'librexruntime.so' -print -quit)"
-          test -n "$RUNTIME_SO"
+          # ReXGlue's output directory is explicitly inside this build tree.
+          # Inspect the exact fresh DSO that the game target will link, never a stale copy.
+          RUNTIME_SO="$RUNNER_TEMP/simpsons-orbis/rexglue-output/librexruntime.so"
           test -s "$RUNTIME_SO"
           llvm-readelf-22 --dyn-syms --wide "$RUNTIME_SO" | tee "$RUNNER_TEMP/simpsons-orbis/rexruntime-dynsym.txt"
           if grep -Eq '[[:space:]]__uflow(@|$)' "$RUNNER_TEMP/simpsons-orbis/rexruntime-dynsym.txt"; then
@@ -457,8 +460,7 @@ jobs:
           grep -q "FreeBSD" "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
           grep -q "librexruntime.so" "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
 
-          RUNTIME_SO="$(find "$RUNNER_TEMP/simpsons-orbis" -type f -name 'librexruntime.so' -print -quit)"
-          test -n "$RUNTIME_SO"
+          RUNTIME_SO="$RUNNER_TEMP/simpsons-orbis/rexglue-output/librexruntime.so"
           test -s "$RUNTIME_SO"
           cp "$RUNTIME_SO" "$RUNNER_TEMP/simpsons-package/librexruntime.so"
           cp "$RUNNER_TEMP/simpsons-orbis/simpsons-modkit.json" "$RUNNER_TEMP/simpsons-package/"
