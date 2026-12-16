@@ -502,11 +502,24 @@ jobs:
           test -s "$RUNNER_TEMP/simpsons-package/sce_module/librexruntime.prx"
 
           cp "$RUNNER_TEMP/simpsons-orbis/simpsons-modkit.json" "$RUNNER_TEMP/simpsons-package/"
-          llvm-readelf-22 -h -l -d "$RUNNER_TEMP/simpsons-package/sce_module/librexruntime.prx" \
-            | tee "$RUNNER_TEMP/simpsons-package/librexruntime-readelf.txt"
-          grep -q "FreeBSD" "$RUNNER_TEMP/simpsons-package/librexruntime-readelf.txt"
+
+          # create-fself emits an ordinary Orbis ELF intermediate and a
+          # fake-signed SELF container for the runtime module. readelf must
+          # inspect the OELF, not the final PRX/SELF container.
+          test -s "$RUNNER_TEMP/librexruntime.oelf"
+          llvm-readelf-22 -h -l -d "$RUNNER_TEMP/librexruntime.oelf" \
+            | tee "$RUNNER_TEMP/simpsons-package/librexruntime-oelf-readelf.txt"
+          grep -q "FreeBSD" "$RUNNER_TEMP/simpsons-package/librexruntime-oelf-readelf.txt"
+          grep -Eq 'Type:.*DYN' "$RUNNER_TEMP/simpsons-package/librexruntime-oelf-readelf.txt"
+
+          PRX="$RUNNER_TEMP/simpsons-package/sce_module/librexruntime.prx"
+          test -s "$PRX"
+          PRX_MAGIC="$(od -An -N4 -tx1 "$PRX" | tr -d ' \n')"
+          if [ "$PRX_MAGIC" != "4f153d1d" ]; then
+            echo "librexruntime.prx has unexpected SELF magic: $PRX_MAGIC"
+            exit 1
+          fi
           test -s "$RUNNER_TEMP/simpsons-package/eboot.bin"
-          test -s "$RUNNER_TEMP/simpsons-package/librexruntime.prx"
 
       - name: Save integrated Simpsons Ninja build cache
         if: always()
