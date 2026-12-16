@@ -96,7 +96,7 @@ jobs:
           git -C "$MUSL_SRC" fetch --depth 1 origin 2b0bb8ce2fa64ac255cb656785729d159a5f074c
           git -C "$MUSL_SRC" checkout --detach FETCH_HEAD
           cd "$MUSL_SRC"
-          CC=clang-22 ./configure --target=x86_64-scei-ps4 --disable-shared CFLAGS="-fPIC -DPS4 -D_LIBUNWIND_IS_BAREMETAL=1" --prefix="$MUSL_PREFIX"
+          CC=clang-22 ./configure --target=x86_64-scei-ps4 --disable-shared CFLAGS="-fPIC -fshort-wchar -DPS4 -D_LIBUNWIND_IS_BAREMETAL=1" --prefix="$MUSL_PREFIX"
           make -j2
           make install
           test -s "$MUSL_PREFIX/lib/libc.a"
