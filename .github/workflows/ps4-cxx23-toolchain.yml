@@ -424,10 +424,12 @@ jobs:
             -DPS4_MESA_BUILD="$PS4_MESA_BUILD" \
             -DPS4_MESA_SRC="$PS4_MESA_SRC" \
             -DPS4_MESA_ZLIB_LIBRARY="$PS4_MESA_ZLIB_LIBRARY"
-          # Trace the exact archive definition/reference selected by lld.
+          # Record the archive definition and add lld tracing through CMake's
+          # executable linker flags. Avoid brittle edits to generated Ninja syntax.
           llvm-nm-22 -A --defined-only "$OO_SDK/lib/libc.a" | grep "__uflow"
-          test "$(grep -c " -o simpsons" "$RUNNER_TEMP/simpsons-orbis/build.ninja")" -eq 1
-          sed -i "s/ -o simpsons/ -Wl,--trace-symbol=__uflow -o simpsons/" "$RUNNER_TEMP/simpsons-orbis/build.ninja"
+          grep -q '^CMAKE_EXE_LINKER_FLAGS:STRING=' "$RUNNER_TEMP/simpsons-orbis/CMakeCache.txt"
+          sed -i '/^CMAKE_EXE_LINKER_FLAGS:STRING=/s|$| -Wl,--trace-symbol=__uflow|' "$RUNNER_TEMP/simpsons-orbis/CMakeCache.txt"
+          grep -F -- '-Wl,--trace-symbol=__uflow' "$RUNNER_TEMP/simpsons-orbis/CMakeCache.txt"
           cmake --build "$RUNNER_TEMP/simpsons-orbis" --target simpsons --parallel 2
 
           GAME_ELF="$RUNNER_TEMP/simpsons-orbis/simpsons"
