@@ -84,7 +84,12 @@ if(ANDROID)
     target_link_libraries(rexcore PRIVATE SDL3::SDL3 android log dl)
 elseif(REXGLUE_PLATFORM_ORBIS)
     # Orbis uses its dedicated SysV context switch; do not compile POSIX ucontext fibers.
-    target_sources(rexcore PRIVATE fiber_ps4.cpp)
+    # OpenOrbis libc omits __cxa_thread_atexit_impl; provide the pthread-key-backed
+    # TLS destructor hook in the shared runtime so create-fself can resolve it.
+    target_sources(rexcore PRIVATE
+        fiber_ps4.cpp
+        orbis_thread_atexit.c
+    )
     # Orbis libc and libkernel are supplied by the PS4 toolchain; do not link Linux-only rt/dl.
 elseif(UNIX)
     target_sources(rexcore PRIVATE fiber_posix.cpp)
