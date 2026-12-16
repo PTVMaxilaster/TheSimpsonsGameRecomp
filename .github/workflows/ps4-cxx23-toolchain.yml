@@ -477,7 +477,7 @@ jobs:
           # the PS4 dynamic loader before publishing the installable payload.
           "$OO_SDK/bin/linux/create-fself" \
             -in="$RUNTIME_SO" \
-            -out="$RUNNER_TEMP/simpsons-package/librexruntime.oelf" \
+            -out="$RUNNER_TEMP/librexruntime.oelf" \
             --lib "$RUNNER_TEMP/simpsons-package/librexruntime.prx" \
             --libname "librexruntime"
           test -s "$RUNNER_TEMP/simpsons-package/librexruntime.prx"
