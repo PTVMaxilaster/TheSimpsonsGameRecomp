@@ -421,6 +421,10 @@ jobs:
             -DPS4_MESA_BUILD="$PS4_MESA_BUILD" \
             -DPS4_MESA_SRC="$PS4_MESA_SRC" \
             -DPS4_MESA_ZLIB_LIBRARY="$PS4_MESA_ZLIB_LIBRARY"
+          # Trace the exact archive definition/reference selected by lld.
+          llvm-nm-22 -A --defined-only "$OO_SDK/lib/libc.a" | grep "__uflow"
+          test "$(grep -c " -o simpsons" "$RUNNER_TEMP/simpsons-orbis/build.ninja")" -eq 1
+          sed -i "s/ -o simpsons/ -Wl,--trace-symbol=__uflow -o simpsons/" "$RUNNER_TEMP/simpsons-orbis/build.ninja"
           cmake --build "$RUNNER_TEMP/simpsons-orbis" --target simpsons --parallel 2
 
           GAME_ELF="$RUNNER_TEMP/simpsons-orbis/simpsons"
