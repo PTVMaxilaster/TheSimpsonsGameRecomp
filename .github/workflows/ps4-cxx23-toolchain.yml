@@ -441,6 +441,8 @@ jobs:
           # Inspect the exact fresh DSO that the game target will link, never a stale copy.
           RUNTIME_SO="$RUNNER_TEMP/simpsons-orbis/rexglue-output/librexruntime.so"
           test -s "$RUNTIME_SO"
+          # Create the diagnostics/package directory before the first tee writes into it.
+          mkdir -p "$RUNNER_TEMP/simpsons-package"
           llvm-readelf-22 -S "$RUNTIME_SO" | tee "$RUNNER_TEMP/simpsons-package/runtime-sections.txt"
           grep -Fq ".data.sce_module_param" "$RUNNER_TEMP/simpsons-package/runtime-sections.txt"
           llvm-readelf-22 --dyn-syms --wide "$RUNTIME_SO" | tee "$RUNNER_TEMP/simpsons-orbis/rexruntime-dynsym.txt"
