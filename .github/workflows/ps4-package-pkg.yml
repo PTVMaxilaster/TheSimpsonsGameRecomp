@@ -1,0 +1,141 @@
+name: Package integrated Simpsons PS4 build
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful PS4 C++23 build run ID"
+        required: true
+        default: "49906420296"
+  push:
+    branches: [ps4-port]
+    paths:
+      - ".github/workflows/ps4-package-pkg.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: ubuntu:20.04
+    timeout-minutes: 30
+    steps:
+      - name: Install packaging runtime
+        run: |
+          set -eux
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl tar python3 python3-pil libicu66 libssl1.1
+          rm -rf /var/lib/apt/lists/*
+
+      - name: Download integrated PS4 build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-simpsons-integrated-fself
+          path: source
+          run-id: ${{ github.event.inputs.source_run_id || '49906420296' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download pinned OpenOrbis packaging tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/openorbis"
+          curl -fL --retry 3 \
+            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \
+            -o "$RUNNER_TEMP/openorbis.tar.gz"
+          echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  $RUNNER_TEMP/openorbis.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/openorbis.tar.gz" -C "$RUNNER_TEMP/openorbis"
+          LINK_SCRIPT="$(find "$RUNNER_TEMP/openorbis" -name link.x -print -quit)"
+          test -n "$LINK_SCRIPT"
+          SDK_ROOT="$(dirname "$LINK_SCRIPT")"
+          test -x "$SDK_ROOT/bin/linux/PkgTool.Core"
+          test -x "$SDK_ROOT/bin/linux/create-gp4"
+          echo "OO_SDK=$SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Stage and validate PS4 application package
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s source/eboot.bin
+          test -s source/sce_module/librexruntime.prx
+          test -s source/simpsons-modkit.json
+
+          STAGE="$RUNNER_TEMP/simpsons-pkg-stage"
+          mkdir -p "$STAGE/sce_sys/about" "$STAGE/sce_module" "$RUNNER_TEMP/pkg-output"
+          cp source/eboot.bin "$STAGE/eboot.bin"
+          cp source/sce_module/librexruntime.prx "$STAGE/sce_module/librexruntime.prx"
+          cp source/simpsons-modkit.json "$STAGE/simpsons-modkit.json"
+
+          # A small original 24-bit icon is generated for the home-screen entry.
+          python3 - "$STAGE/sce_sys/icon0.png" <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          import sys
+          image = Image.new("RGB", (512, 512), (247, 190, 35))
+          draw = ImageDraw.Draw(image)
+          draw.rounded_rectangle((24, 24, 488, 488), radius=54, fill=(35, 38, 48), outline=(255, 222, 90), width=12)
+          try:
+              font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 56)
+              small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 30)
+          except OSError:
+              font = small = ImageFont.load_default()
+          for text, y, f in [("SIMPSONS", 175, font), ("GAME RECOMP", 260, small), ("PS4 HOMEbrew", 330, small)]:
+              box = draw.textbbox((0, 0), text, font=f)
+              draw.text(((512 - (box[2] - box[0])) / 2, y), text, font=f, fill=(255, 255, 255))
+          image.save(sys.argv[1], format="PNG", optimize=True)
+          PY
+
+          # Include the standard OpenOrbis compatibility modules when present.
+          for module in libc.prx libSceFios2.prx; do
+            candidate="$OO_SDK/bin/data/modules/$module"
+            if [ -s "$candidate" ]; then cp "$candidate" "$STAGE/sce_module/$module"; fi
+          done
+          if [ -s "$OO_SDK/samples/piglet/sce_sys/about/right.sprx" ]; then
+            cp "$OO_SDK/samples/piglet/sce_sys/about/right.sprx" "$STAGE/sce_sys/about/right.sprx"
+          fi
+
+          CONTENT_ID="IV0000-SIMS00001_00-SIMPSONSGAME0000"
+          TITLE_ID="SIMS00001"
+          SFO="$STAGE/sce_sys/param.sfo"
+          "$OO_SDK/bin/linux/PkgTool.Core" sfo_new "$SFO"
+          set_sfo() {
+            "$OO_SDK/bin/linux/PkgTool.Core" sfo_setentry "$SFO" "$1" --type "$2" --maxsize "$3" --value "$4"
+          }
+          set_sfo APP_TYPE Integer 4 1
+          set_sfo APP_VER Utf8 8 "01.00"
+          set_sfo ATTRIBUTE Integer 4 0
+          set_sfo CATEGORY Utf8 4 "gd"
+          set_sfo CONTENT_ID Utf8 48 "$CONTENT_ID"
+          set_sfo DOWNLOAD_DATA_SIZE Integer 4 0
+          set_sfo SYSTEM_VER Integer 4 0
+          set_sfo TITLE Utf8 128 "The Simpsons Game Recomp"
+          set_sfo TITLE_ID Utf8 12 "$TITLE_ID"
+          set_sfo VERSION Utf8 8 "01.00"
+
+          cd "$STAGE"
+          FILES=(eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_module/librexruntime.prx simpsons-modkit.json)
+          [ ! -f sce_sys/about/right.sprx ] || FILES+=(sce_sys/about/right.sprx)
+          [ ! -f sce_module/libc.prx ] || FILES+=(sce_module/libc.prx)
+          [ ! -f sce_module/libSceFios2.prx ] || FILES+=(sce_module/libSceFios2.prx)
+          "$OO_SDK/bin/linux/create-gp4" -out pkg.gp4 --content-id="$CONTENT_ID" --files "${FILES[*]}"
+          "$OO_SDK/bin/linux/PkgTool.Core" pkg_build pkg.gp4 "$RUNNER_TEMP/pkg-output"
+
+          PKG="$(find "$RUNNER_TEMP/pkg-output" -maxdepth 1 -type f -name '*.pkg' -print -quit)"
+          test -n "$PKG"
+          "$OO_SDK/bin/linux/PkgTool.Core" pkg_validate "$PKG"
+          cp "$PKG" "$RUNNER_TEMP/"
+          cp pkg.gp4 "$RUNNER_TEMP/"
+          cp sce_sys/param.sfo "$RUNNER_TEMP/"
+
+      - name: Upload installable package and metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4-simpsons-installable-pkg
+          path: |
+            ${{ runner.temp }}/*.pkg
+            ${{ runner.temp }}/pkg.gp4
+            ${{ runner.temp }}/param.sfo
+          if-no-files-found: error
+          retention-days: 14
