@@ -470,12 +470,24 @@ jobs:
 
           RUNTIME_SO="$RUNNER_TEMP/simpsons-orbis/rexglue-output/librexruntime.so"
           test -s "$RUNTIME_SO"
-          cp "$RUNTIME_SO" "$RUNNER_TEMP/simpsons-package/librexruntime.so"
+
+          # The executable imports the module "librexruntime", whose Orbis
+          # library filename is librexruntime.prx. A normal ELF .so is only
+          # suitable as create-fself's symbol source; convert it to a PRX for
+          # the PS4 dynamic loader before publishing the installable payload.
+          "$OO_SDK/bin/linux/create-fself" \
+            -in="$RUNTIME_SO" \
+            -out="$RUNNER_TEMP/simpsons-package/librexruntime.oelf" \
+            --lib "$RUNNER_TEMP/simpsons-package/librexruntime.prx" \
+            --libname "librexruntime"
+          test -s "$RUNNER_TEMP/simpsons-package/librexruntime.prx"
+
           cp "$RUNNER_TEMP/simpsons-orbis/simpsons-modkit.json" "$RUNNER_TEMP/simpsons-package/"
-          llvm-readelf-22 -h -d "$RUNNER_TEMP/simpsons-package/librexruntime.so" \
+          llvm-readelf-22 -h -l -d "$RUNNER_TEMP/simpsons-package/librexruntime.prx" \
             | tee "$RUNNER_TEMP/simpsons-package/librexruntime-readelf.txt"
+          grep -q "FreeBSD" "$RUNNER_TEMP/simpsons-package/librexruntime-readelf.txt"
           test -s "$RUNNER_TEMP/simpsons-package/eboot.bin"
-          test -s "$RUNNER_TEMP/simpsons-package/librexruntime.so"
+          test -s "$RUNNER_TEMP/simpsons-package/librexruntime.prx"
 
       - name: Save integrated Simpsons Ninja build cache
         if: always()
