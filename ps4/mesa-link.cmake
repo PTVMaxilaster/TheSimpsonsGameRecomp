@@ -99,7 +99,7 @@ function(simpsons_link_ps4_mesa target)
     # RADV's dispatch tables use weak entry points; whole-archive is required
     # or the statically linked ICD can silently expose null function pointers.
     target_link_libraries(${target} PRIVATE
-        --whole-archive ${_ps4_mesa_libraries} --no-whole-archive
+        "-Wl,--whole-archive" ${_ps4_mesa_libraries} "-Wl,--no-whole-archive"
         "${PS4_MESA_ZLIB_LIBRARY}"
         -lSceVideoOut
         -lSceSystemService
