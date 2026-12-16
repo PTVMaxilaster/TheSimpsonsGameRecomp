@@ -34,17 +34,21 @@ set(CMAKE_CXX_FLAGS_INIT
 # runtime libraries. Keep the final link entirely inside the PS4 sysroot.
 set(_ORBIS_LINK_FLAGS
     "-fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,--script=${ORBIS_SDK_ROOT}/link.x -Wl,--eh-frame-hdr -L${ORBIS_SDK_ROOT}/lib -L${ORBIS_LIBCXX_ROOT}/lib")
-# Only executable images are PIE. CMake links rexruntime as a shared object,
-# where -shared and -pie are mutually exclusive in lld.
-set(CMAKE_EXE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS} -Wl,-pie")
-set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS}")
+# Only executable images are PIE. Keep the executable's forced musl helper
+# extraction out of shared-library links: applying -u,__uflow globally causes
+# rexruntime.so to embed/export libc's protected helper and conflicts with the
+# executable's own static libc at final link.
+set(CMAKE_EXE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS} -Wl,-pie -Wl,-u,__uflow")
+# libc.a is linked into the runtime DSO for its internal dependencies, but its
+# implementation symbols must not be exported to the executable. In
+# particular, musl's protected __uflow cannot satisfy references from the
+# executable; the executable must resolve those against its own libc.a.
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS} -Wl,--exclude-libs,libc.a")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS}")
 
-# CI rebuilds the pinned OpenOrbis musl archive, verifies that it defines
-# __uflow, and merges compiler-rt builtins into libc.a following the upstream
-# OpenOrbis toolchain build. Group the remaining static runtime archives so
-# cross-archive dependencies resolve regardless of extraction order.
+# Keep the C and C++ runtime archives grouped so cross-archive dependencies
+# resolve regardless of extraction order. -u,__uflow is executable-only above.
 set(CMAKE_C_STANDARD_LIBRARIES_INIT
     "-Wl,--start-group -lkernel -lc -lSceLibcInternal -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
 set(CMAKE_CXX_STANDARD_LIBRARIES_INIT
-    "-Wl,-u,__uflow -Wl,--start-group ${ORBIS_LIBCXX_ROOT}/lib/libc++.a ${ORBIS_LIBCXX_ROOT}/lib/libc++abi.a ${ORBIS_SDK_ROOT}/lib/libunwind.a -lkernel -lc -lSceLibcInternal -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
+    "-Wl,--start-group ${ORBIS_LIBCXX_ROOT}/lib/libc++.a ${ORBIS_LIBCXX_ROOT}/lib/libc++abi.a ${ORBIS_SDK_ROOT}/lib/libunwind.a -lkernel -lc -lSceLibcInternal -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
