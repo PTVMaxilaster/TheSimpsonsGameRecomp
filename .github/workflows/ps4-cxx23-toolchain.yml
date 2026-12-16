@@ -469,10 +469,17 @@ jobs:
           grep -q "GNU_RELRO" "$RUNNER_TEMP/simpsons-package/game-elf-program-headers.txt"
           "$OO_SDK/bin/linux/create-fself" \
             -in="$GAME_ELF" \
-            -out="$RUNNER_TEMP/simpsons-package/eboot.bin" \
-            --eboot "eboot.bin" --paid 0x3800000000000011 \
+            -out="$RUNNER_TEMP/simpsons-package/eboot.oelf" \
+            --eboot "$RUNNER_TEMP/simpsons-package/eboot.bin" \
+            --paid 0x3800000000000011 \
             --library-path "$RUNNER_TEMP/simpsons-orbis/rexglue-output"
+          test -s "$RUNNER_TEMP/simpsons-package/eboot.oelf"
           test -s "$RUNNER_TEMP/simpsons-package/eboot.bin"
+          EBOOT_MAGIC="$(od -An -N4 -tx1 "$RUNNER_TEMP/simpsons-package/eboot.bin" | tr -d ' \\n')"
+          if [ "$EBOOT_MAGIC" != "4f153d1d" ]; then
+            echo "eboot.bin has unexpected SELF magic: $EBOOT_MAGIC"
+            exit 1
+          fi
 
           # Verify the ordinary ELF's DT_NEEDED entry before conversion. The
           # converted Orbis ELF stores imports in SCE dynlib tables, not as a
