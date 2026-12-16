@@ -44,9 +44,7 @@ REXCVAR_DEFINE_STRING(
     "Write every submitted audio frame (raw 6 x 256 big-endian floats) to this file, "
     "and uint64 nanosecond timestamps to <file>.ts; empty = off")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
-REXCVAR_DEFINE_BOOL(audio_log_underruns, false, "Audio",
-                    "Log how many played frames were silence because no frame was queued, and how "
-                    "many frames the game submitted were entirely silent (diagnostic)");
+
 
 namespace rex::audio::sdl {
 
