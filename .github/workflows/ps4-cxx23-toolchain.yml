@@ -145,6 +145,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set -x
           export PSB="$RUNNER_TEMP/ps4kit-build"
           export OPENORBIS="$OO_SDK"
           export PS4_SYSROOT="$PSB/sysroot"
