@@ -1,12 +1,16 @@
 # Cross-compilation toolchain for the PS4 Orbis target.
 # CI supplies OO_SDK, PS4_LIBCXX and PS4_FIXINC after bootstrapping them.
-if(NOT DEFINED ENV{OO_SDK} OR NOT DEFINED ENV{PS4_LIBCXX} OR NOT DEFINED ENV{PS4_FIXINC})
+if(NOT DEFINED ENV{OO_SDK} OR NOT DEFINED ENV{PS4_LIBCXX} OR NOT DEFINED ENV{PS4_FIXINC} OR NOT DEFINED ENV{PS4_SYSROOT})
     message(FATAL_ERROR "Set OO_SDK, PS4_LIBCXX and PS4_FIXINC before configuring the Orbis toolchain")
 endif()
 
 file(TO_CMAKE_PATH "$ENV{OO_SDK}" ORBIS_SDK_ROOT)
 file(TO_CMAKE_PATH "$ENV{PS4_LIBCXX}" ORBIS_LIBCXX_ROOT)
 file(TO_CMAKE_PATH "$ENV{PS4_FIXINC}" ORBIS_FIXINC_ROOT)
+file(TO_CMAKE_PATH "$ENV{PS4_SYSROOT}/libc-overlay" ORBIS_SYSROOT_OVERLAY_ROOT)
+if(NOT EXISTS "${ORBIS_SYSROOT_OVERLAY_ROOT}/machine/fpu.h" OR NOT EXISTS "${ORBIS_SYSROOT_OVERLAY_ROOT}/bits/signal.h")
+    message(FATAL_ERROR "PS4 sysroot signal-context overlay is missing; run ps4-kit prepare-sysroot.sh")
+endif()
 
 # OpenOrbis uses a FreeBSD-derived ABI and musl. Keep FreeBSD's CMake platform
 # behavior for POSIX source selection, but identify the target as Orbis through
@@ -23,7 +27,7 @@ set(CMAKE_SYSROOT "${ORBIS_SDK_ROOT}")
 set(CMAKE_FIND_ROOT_PATH "${ORBIS_SDK_ROOT}" "${ORBIS_LIBCXX_ROOT}")
 
 set(_ORBIS_COMMON_FLAGS
-    "-march=btver2 -fshort-wchar -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ -isystem ${ORBIS_FIXINC_ROOT} -isystem ${ORBIS_SDK_ROOT}/include")
+    "-march=btver2 -fshort-wchar -fPIC -funwind-tables -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__ -isystem ${ORBIS_SYSROOT_OVERLAY_ROOT} -isystem ${ORBIS_FIXINC_ROOT} -isystem ${ORBIS_SDK_ROOT}/include")
 set(CMAKE_C_FLAGS_INIT "${_ORBIS_COMMON_FLAGS}")
 # libc++ wrappers must precede the Orbis C headers/fixinc overlays so that
 # <cstring>, <cstdio>, and the other C++ wrappers can include their paired C headers.
