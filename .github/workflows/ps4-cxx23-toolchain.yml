@@ -414,7 +414,7 @@ jobs:
           cmake -S simpsons -B "$RUNNER_TEMP/simpsons-orbis" -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ps4/toolchain/orbis-llvm22.cmake" \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_SHARED_LINKER_FLAGS:STRING="-fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,--script=$OO_SDK/link.x -Wl,--eh-frame-hdr -L$OO_SDK/lib -L$PS4_LIBCXX/lib -Wl,--exclude-libs,libc.a" \
+            -DCMAKE_SHARED_LINKER_FLAGS:STRING="-fuse-ld=lld-22 -nostdlib -Wl,-m,elf_x86_64 -Wl,--script=$OO_SDK/link.x -Wl,--eh-frame-hdr -L$OO_SDK/lib -L$PS4_LIBCXX/lib -Wl,--exclude-libs,libc.a $OO_SDK/lib/crtlib.o" \
             -DREXSDK_DIR="$GITHUB_WORKSPACE/tools/rexglue-sdk" \
             -DREXGLUE_OUTPUT_DIR="$RUNNER_TEMP/simpsons-orbis/rexglue-output" \
             -DREXGLUE_PLATFORM_ORBIS=ON \
@@ -434,6 +434,8 @@ jobs:
           grep -q '^CMAKE_EXE_LINKER_FLAGS:STRING=' "$RUNNER_TEMP/simpsons-orbis/CMakeCache.txt"
           sed -i '/^CMAKE_EXE_LINKER_FLAGS:STRING=/s|$| -Wl,--trace-symbol=__uflow|' "$RUNNER_TEMP/simpsons-orbis/CMakeCache.txt"
           grep -F -- '-Wl,--trace-symbol=__uflow' "$RUNNER_TEMP/simpsons-orbis/CMakeCache.txt"
+          grep -F -- "$OO_SDK/lib/crtlib.o" "$RUNNER_TEMP/simpsons-orbis/CMakeCache.txt"
+          test -f "$OO_SDK/lib/crtlib.o"
           # Build the shared runtime first and prove that its dynamic symbol
           # table does not export musl's protected __uflow from static libc.a.
           cmake --build "$RUNNER_TEMP/simpsons-orbis" --target rexruntime --parallel 2
