@@ -203,10 +203,7 @@ jobs:
           python3 -c 'from pathlib import Path; import sys; p=Path(sys.argv[1]); s=p.read_text(); marker="#if defined(__linux__)"; addition="#if defined(__ORBIS__)"+chr(10)+"#define DETECT_OS_UNIX 1"+chr(10)+"#endif"+chr(10); assert marker in s and "defined(__ORBIS__)" not in s; p.write_text(s.replace(marker, addition + marker, 1))' "$PSB/src/mesa/src/util/detect_os.h"
           grep -q -A2 '^#if defined(__ORBIS__)$' "$PSB/src/mesa/src/util/detect_os.h"
 
-          # Reuse Ubuntu Meson/Python modules; avoid a silent pip install inside the kit script.
-          mkdir -p "$PSB/mesa-venv/bin"
-          ln -sf "$(command -v meson)" "$PSB/mesa-venv/bin/meson"
-
+          # Let ps4-kit create its isolated venv and install Meson >=1.4, as Mesa 26.0.8 requires.
           PSB="$PSB" OPENORBIS="$OO_SDK" PS4_SYSROOT="$PS4_SYSROOT" \
             PS4_MESA_BUILD="$PS4_MESA_BUILD" CLANG_VER=22 JOBS=2 \
             bash -x tools/ps4-kit/gpu/build-mesa.sh
