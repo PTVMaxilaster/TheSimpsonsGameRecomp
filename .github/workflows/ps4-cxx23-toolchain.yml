@@ -36,7 +36,7 @@ permissions:
 jobs:
   build-cxx23-runtime:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - name: Checkout ps4-port
         uses: actions/checkout@v4
@@ -392,6 +392,14 @@ jobs:
             | tee "$RUNNER_TEMP/simpsons-package/librexruntime-readelf.txt"
           test -s "$RUNNER_TEMP/simpsons-package/eboot.bin"
           test -s "$RUNNER_TEMP/simpsons-package/librexruntime.so"
+
+      - name: Upload integrated Simpsons FSELF and runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4-simpsons-integrated-fself
+          path: ${{ runner.temp }}/simpsons-package/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload C++23 runtime and native smoke eboot
         uses: actions/upload-artifact@v4
