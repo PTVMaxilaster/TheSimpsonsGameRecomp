@@ -91,7 +91,10 @@ function(simpsons_link_ps4_mesa target)
             "(ps4-kit uses PS4_SYSROOT/lib/libz.a).")
     endif()
 
-    target_sources(${target} PRIVATE "${PS4_KIT_GPU_DIR}/ps4_vk_wsi.cpp")
+    target_sources(${target} PRIVATE
+        "${PS4_KIT_GPU_DIR}/ps4_vk_wsi.cpp"
+        "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/ps4-kit-hooks.cpp"
+    )
     target_include_directories(${target} PRIVATE
         "${PS4_KIT_GPU_DIR}"
         "${PS4_MESA_SRC}/include"
