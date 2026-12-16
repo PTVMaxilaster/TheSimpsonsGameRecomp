@@ -196,7 +196,7 @@ jobs:
 
           PSB="$PSB" OPENORBIS="$OO_SDK" PS4_SYSROOT="$PS4_SYSROOT" \
             PS4_MESA_BUILD="$PS4_MESA_BUILD" CLANG_VER=22 JOBS=2 \
-            bash tools/ps4-kit/gpu/build-mesa.sh
+            bash -x tools/ps4-kit/gpu/build-mesa.sh
 
       - name: Link static Mesa RADV and PS4 VideoOut WSI probe
         shell: bash
