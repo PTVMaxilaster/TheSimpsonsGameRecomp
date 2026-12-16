@@ -47,4 +47,4 @@ set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS}")
 set(CMAKE_C_STANDARD_LIBRARIES_INIT
     "-Wl,--start-group -lkernel -lc -lSceLibcInternal -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
 set(CMAKE_CXX_STANDARD_LIBRARIES_INIT
-    "-Wl,--start-group ${ORBIS_LIBCXX_ROOT}/lib/libc++.a ${ORBIS_LIBCXX_ROOT}/lib/libc++abi.a ${ORBIS_SDK_ROOT}/lib/libunwind.a -lkernel -lc -lSceLibcInternal -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
+    "-Wl,-u,__uflow -Wl,--start-group ${ORBIS_LIBCXX_ROOT}/lib/libc++.a ${ORBIS_LIBCXX_ROOT}/lib/libc++abi.a ${ORBIS_SDK_ROOT}/lib/libunwind.a -lkernel -lc -lSceLibcInternal -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
