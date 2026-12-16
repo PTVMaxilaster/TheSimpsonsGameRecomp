@@ -40,6 +40,11 @@ set(CMAKE_EXE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS} -Wl,-pie")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS}")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_ORBIS_LINK_FLAGS}")
 
+# Match the OpenOrbis/ps4-kit link contract: libSceLibcInternal supplies
+# internal libc entry points used by the SDK's musl archive (including
+# __uflow), and static runtime archives are grouped so cross-archive
+# dependencies are resolved regardless of extraction order.
 set(CMAKE_C_STANDARD_LIBRARIES_INIT
-    "-lc -lkernel ${ORBIS_LIBCXX_ROOT}/lib/libc++.a ${ORBIS_LIBCXX_ROOT}/lib/libc++abi.a ${ORBIS_SDK_ROOT}/lib/libunwind.a ${ORBIS_SDK_ROOT}/lib/crt1.o")
-set(CMAKE_CXX_STANDARD_LIBRARIES_INIT "${CMAKE_C_STANDARD_LIBRARIES_INIT}")
+    "-Wl,--start-group -lkernel -lc -lSceLibcInternal ${ORBIS_SDK_ROOT}/lib/libclang_rt.builtins-x86_64.a -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
+set(CMAKE_CXX_STANDARD_LIBRARIES_INIT
+    "-Wl,--start-group ${ORBIS_LIBCXX_ROOT}/lib/libc++.a ${ORBIS_LIBCXX_ROOT}/lib/libc++abi.a ${ORBIS_SDK_ROOT}/lib/libunwind.a -lkernel -lc -lSceLibcInternal ${ORBIS_SDK_ROOT}/lib/libclang_rt.builtins-x86_64.a -Wl,--end-group ${ORBIS_SDK_ROOT}/lib/crt1.o")
