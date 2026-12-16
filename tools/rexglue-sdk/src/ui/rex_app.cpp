@@ -347,15 +347,26 @@ bool ReXApp::ConstructRuntime(const PathConfig& paths) {
         // Say what to actually do about it - "not found" alone sent people
         // hunting for a file the installer was supposed to put there.
         bool have_dir = std::filesystem::is_directory(paths.game_data_root, ec);
+#if REX_PLATFORM_ORBIS
+        const std::string import_guidance =
+            have_dir
+                ? "Copy the extracted Xbox 360 game files into this folder. It must contain "
+                  "default.xex and the game's companion data."
+                : "The game-data folder could not be created. Check that the PS4 title's "
+                  "writable /data storage is available, then copy the extracted game files "
+                  "into this folder.";
+#else
+        const std::string import_guidance =
+            have_dir ? "That folder exists but has no default.xex in it, so the install is "
+                        "incomplete. Open the launcher's Install tab and install from your "
+                        "Xbox 360 ISO again."
+                     : "That folder does not exist. Open the launcher's Install tab and "
+                       "install from your Xbox 360 ISO.";
+#endif
         auto msg = fmt::format(
             "Game data is missing its executable ({} not found).\n\n"
             "The game data folder is:\n{}\n\n{}",
-            xex_host.filename().string(), paths.game_data_root.string(),
-            have_dir ? "That folder exists but has no default.xex in it, so the install is "
-                       "incomplete. Open the launcher's Install tab and install from your "
-                       "Xbox 360 ISO again."
-                     : "That folder does not exist. Open the launcher's Install tab and "
-                       "install from your Xbox 360 ISO.");
+            xex_host.filename().string(), paths.game_data_root.string(), import_guidance);
         REXLOG_ERROR("{}", msg);
         rex::ShowSimpleMessageBox(rex::SimpleMessageBoxType::Error, msg);
         return false;
