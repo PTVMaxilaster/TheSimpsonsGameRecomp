@@ -494,7 +494,7 @@ jobs:
           llvm-readelf-22 -h -l -d "$RUNNER_TEMP/simpsons-package/eboot.oelf" \
             | tee "$RUNNER_TEMP/simpsons-package/eboot-oelf-readelf.txt"
           grep -q "FreeBSD" "$RUNNER_TEMP/simpsons-package/eboot-oelf-readelf.txt"
-          grep -Eq 'Type:[[:space:]]+OS Specific: \(fe18\)' "$RUNNER_TEMP/simpsons-package/eboot-oelf-readelf.txt"
+          grep -Eq 'Type:[[:space:]]+OS Specific: \(fe10\)' "$RUNNER_TEMP/simpsons-package/eboot-oelf-readelf.txt"
 
           RUNTIME_SO="$RUNNER_TEMP/simpsons-orbis/rexglue-output/librexruntime.so"
           test -s "$RUNTIME_SO"
@@ -520,7 +520,7 @@ jobs:
           llvm-readelf-22 -h -l -d "$RUNNER_TEMP/librexruntime.oelf" \
             | tee "$RUNNER_TEMP/simpsons-package/librexruntime-oelf-readelf.txt"
           grep -q "FreeBSD" "$RUNNER_TEMP/simpsons-package/librexruntime-oelf-readelf.txt"
-          grep -Eq 'Type:[[:space:]]+OS Specific: \(fe18\)' "$RUNNER_TEMP/simpsons-package/librexruntime-oelf-readelf.txt"
+          grep -Eq 'Type:[[:space:]]+OS Specific: \(fe10\)' "$RUNNER_TEMP/simpsons-package/librexruntime-oelf-readelf.txt"
 
           PRX="$RUNNER_TEMP/simpsons-package/sce_module/librexruntime.prx"
           test -s "$PRX"
