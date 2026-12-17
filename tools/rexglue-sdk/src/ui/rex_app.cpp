@@ -214,7 +214,14 @@ bool ReXApp::SetupEnvironment() {
                                         log_level_str, category_levels);
   if (log_file_cvar.empty()) {
     log_config.app_name = std::string(GetName());
+#if REX_PLATFORM_ORBIS
+    // /app0 is read-only on retail PS4 titles. Keep rotating startup logs in
+    // the writable per-title user-data area instead of trying to create
+    // /app0/logs, which can abort initialization before the runtime starts.
+    log_config.log_dir = (user_dir / "logs").string();
+#else
     log_config.log_dir = (exe_dir / "logs").string();
+#endif
   }
 
   rex::InitLogging(log_config);
