@@ -575,9 +575,20 @@ jobs:
             -lc -lkernel -lSceVideoOut "$PS4_LIBCXX/lib/libc++.a" \
             "$OO_SDK/lib/libunwind.a" "$OO_SDK/lib/crt1.o" -o "$OUT/graphics.elf"
           test -s "$OUT/graphics.elf"
+          # create-fself writes two distinct outputs: -out is the intermediate OELF,
+          # while --eboot is the final fake-signed SELF consumed by the PS4.
           "$OO_SDK/bin/linux/create-fself" -in="$OUT/graphics.elf" \
-            -out="$STAGE/eboot.bin" --eboot "eboot.bin" --paid 0x3800000000000011
+            -out="$OUT/graphics.oelf" --eboot "$STAGE/eboot.bin" --paid 0x3800000000000011
+          test -s "$OUT/graphics.oelf"
           test -s "$STAGE/eboot.bin"
+          llvm-readelf-22 -h "$OUT/graphics.oelf" | tee "$OUT/graphics-oelf-header.txt"
+          grep -q "FreeBSD" "$OUT/graphics-oelf-header.txt"
+          grep -Eq 'Type:[[:space:]]+OS Specific: \(fe10\)' "$OUT/graphics-oelf-header.txt"
+          EBOOT_MAGIC="$(od -An -N4 -tx1 "$STAGE/eboot.bin" | tr -d ' \\n')"
+          if [ "$EBOOT_MAGIC" != "4f153d1d" ]; then
+            echo "graphics eboot.bin is not a final SELF: magic=$EBOOT_MAGIC"
+            exit 1
+          fi
 
           cp "$SAMPLE/sce_sys/icon0.png" "$STAGE/sce_sys/icon0.png"
           cp "$SAMPLE/sce_module/libc.prx" "$STAGE/sce_module/libc.prx"
