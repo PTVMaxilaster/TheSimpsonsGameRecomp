@@ -570,12 +570,12 @@ jobs:
             -isystem "$PS4_FIXINC" -isystem "$OO_SDK/include" -I "$COMMON")
           clang++-22 "${FLAGS[@]}" -c "$SAMPLE/graphics/main.cpp" -o "$OUT/obj/main.o"
           clang++-22 "${FLAGS[@]}" -c "$COMMON/graphics.cpp" -o "$OUT/obj/graphics.o"
-          ld.lld-22 -m elf_x86_64 -pie --script "$OO_SDK/link.x" --eh-frame-hdr \\
-            -L"$OO_SDK/lib" "$OUT/obj/main.o" "$OUT/obj/graphics.o" \\
-            -lc -lkernel -lSceVideoOut "$PS4_LIBCXX/lib/libc++.a" \\
+          ld.lld-22 -m elf_x86_64 -pie --script "$OO_SDK/link.x" --eh-frame-hdr \
+            -L"$OO_SDK/lib" "$OUT/obj/main.o" "$OUT/obj/graphics.o" \
+            -lc -lkernel -lSceVideoOut "$PS4_LIBCXX/lib/libc++.a" \
             "$OO_SDK/lib/libunwind.a" "$OO_SDK/lib/crt1.o" -o "$OUT/graphics.elf"
           test -s "$OUT/graphics.elf"
-          "$OO_SDK/bin/linux/create-fself" -in="$OUT/graphics.elf" \\
+          "$OO_SDK/bin/linux/create-fself" -in="$OUT/graphics.elf" \
             -out="$STAGE/eboot.bin" --eboot "eboot.bin" --paid 0x3800000000000011
           test -s "$STAGE/eboot.bin"
 
