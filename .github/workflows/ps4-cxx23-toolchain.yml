@@ -62,7 +62,7 @@ jobs:
       - name: Install host build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build git curl xz-utils patch lsb-release glslang-tools pkg-config python3-venv meson python3-mako python3-yaml python3-packaging
+          sudo apt-get install -y cmake ninja-build make git curl xz-utils patch lsb-release glslang-tools pkg-config python3-venv meson python3-mako python3-yaml python3-packaging
           curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
           sudo bash "$RUNNER_TEMP/llvm.sh" 22
           sudo apt-get install -y clang-22 lld-22 llvm-22 llvm-22-tools
@@ -546,41 +546,46 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # Independent control application based on the pinned official OpenOrbis graphics sample.
-      # It uses the same SDK/toolchain but does not link ReXGlue or Simpsons code.
-      - name: Build and package independent OpenOrbis graphics diagnostic
+      # Rebuild the pinned official sample with its own Makefile and SDK libraries.
+      # Do not substitute the custom C++23 runtime: this is a control test for the stock SDK path.
+      - name: Build independent OpenOrbis graphics diagnostic using official sample Makefile
         shell: bash
         run: |
           set -euo pipefail
           SAMPLE="$OO_SDK/samples/graphics"
-          COMMON="$OO_SDK/samples/_common"
           OUT="$RUNNER_TEMP/openorbis-graphics-diagnostic"
+          SOURCE="$OUT/source"
           STAGE="$OUT/stage"
-          mkdir -p "$OUT/obj" "$STAGE/sce_sys/about" "$STAGE/sce_module" "$OUT/pkg"
-          test -s "$SAMPLE/graphics/main.cpp"
-          test -s "$COMMON/graphics.cpp"
-          test -s "$COMMON/graphics.h"
-          test -s "$SAMPLE/sce_sys/icon0.png"
-          test -s "$SAMPLE/sce_module/libc.prx"
-          test -s "$SAMPLE/sce_module/libSceFios2.prx"
+          mkdir -p "$SOURCE" "$STAGE/sce_sys/about" "$STAGE/sce_module" "$OUT/pkg"
+          cp -a "$SAMPLE/." "$SOURCE/"
+          test -s "$SOURCE/Makefile"
+          test -s "$SOURCE/graphics/main.cpp"
+          test -s "$OO_SDK/samples/_common/graphics.cpp"
+          test -s "$SOURCE/sce_sys/icon0.png"
+          test -s "$SOURCE/sce_module/libc.prx"
+          test -s "$SOURCE/sce_module/libSceFios2.prx"
+          # The upstream Makefile names this staged dependency right.sprx,
+          # while the SDK sample repository stores the source file as right.prx.
+          if [ -s "$SOURCE/sce_sys/about/right.prx" ]; then
+            cp "$SOURCE/sce_sys/about/right.prx" "$SOURCE/sce_sys/about/right.sprx"
+          fi
 
-          FLAGS=(--target=x86_64-pc-freebsd12-elf -march=btver2 -fshort-wchar -std=c++23 -fPIC -funwind-tables
-            -D__PS4__ -DPS4 -D__ORBIS__ -D__SIZEOF_WCHAR_T__=2 -D_BSD_SOURCE=1 -D_GNU_SOURCE -U__FreeBSD__
-            -isysroot "$OO_SDK" -nostdinc++ -isystem "$PS4_LIBCXX/include/c++/v1"
-            -isystem "$PS4_FIXINC" -isystem "$OO_SDK/include" -I "$COMMON")
-          clang++-22 "${FLAGS[@]}" -c "$SAMPLE/graphics/main.cpp" -o "$OUT/obj/main.o"
-          clang++-22 "${FLAGS[@]}" -c "$COMMON/graphics.cpp" -o "$OUT/obj/graphics.o"
-          ld.lld-22 -m elf_x86_64 -pie --script "$OO_SDK/link.x" --eh-frame-hdr \
-            -L"$OO_SDK/lib" "$OUT/obj/main.o" "$OUT/obj/graphics.o" \
-            -lc -lkernel -lSceVideoOut "$PS4_LIBCXX/lib/libc++.a" \
-            "$OO_SDK/lib/libunwind.a" "$OO_SDK/lib/crt1.o" -o "$OUT/graphics.elf"
-          test -s "$OUT/graphics.elf"
-          # create-fself writes two distinct outputs: -out is the intermediate OELF,
-          # while --eboot is the final fake-signed SELF consumed by the PS4.
-          "$OO_SDK/bin/linux/create-fself" -in="$OUT/graphics.elf" \
-            -out="$OUT/graphics.oelf" --eboot "$STAGE/eboot.bin" --paid 0x3800000000000011
-          test -s "$OUT/graphics.oelf"
-          test -s "$STAGE/eboot.bin"
+          export OO_PS4_TOOLCHAIN="$OO_SDK"
+          export PATH="$OO_SDK/bin/linux:$PATH"
+          command -v make
+          command -v clang-22
+          command -v clang++-22
+          command -v ld.lld-22
+          make -C "$SOURCE" CC=clang-22 CCX=clang++-22 LD=ld.lld-22 eboot.bin
+
+          ELF="$SOURCE/graphics/x64/Debug/graphics.elf"
+          OELF="$SOURCE/graphics/x64/Debug/graphics.oelf"
+          test -s "$ELF"
+          test -s "$OELF"
+          test -s "$SOURCE/eboot.bin"
+          cp "$ELF" "$OUT/graphics.elf"
+          cp "$OELF" "$OUT/graphics.oelf"
+          cp "$SOURCE/eboot.bin" "$STAGE/eboot.bin"
           llvm-readelf-22 -h "$OUT/graphics.oelf" | tee "$OUT/graphics-oelf-header.txt"
           grep -q "FreeBSD" "$OUT/graphics-oelf-header.txt"
           grep -Eq 'Type:[[:space:]]+OS Specific: \(fe10\)' "$OUT/graphics-oelf-header.txt"
@@ -590,15 +595,15 @@ jobs:
             exit 1
           fi
 
-          cp "$SAMPLE/sce_sys/icon0.png" "$STAGE/sce_sys/icon0.png"
-          cp "$SAMPLE/sce_module/libc.prx" "$STAGE/sce_module/libc.prx"
-          cp "$SAMPLE/sce_module/libSceFios2.prx" "$STAGE/sce_module/libSceFios2.prx"
-          if [ -s "$SAMPLE/sce_sys/about/right.prx" ]; then
-            cp "$SAMPLE/sce_sys/about/right.prx" "$STAGE/sce_sys/about/right.sprx"
+          cp "$SOURCE/sce_sys/icon0.png" "$STAGE/sce_sys/icon0.png"
+          cp "$SOURCE/sce_module/libc.prx" "$STAGE/sce_module/libc.prx"
+          cp "$SOURCE/sce_module/libSceFios2.prx" "$STAGE/sce_module/libSceFios2.prx"
+          if [ -s "$SOURCE/sce_sys/about/right.sprx" ]; then
+            cp "$SOURCE/sce_sys/about/right.sprx" "$STAGE/sce_sys/about/right.sprx"
           fi
+          cp "$SOURCE/Makefile" "$OUT/official-sample-Makefile"
 
           # PkgTool.Core requires the Ubuntu 20.04 OpenSSL 1.1 runtime.
-          # Run only packaging inside the same compatible userspace used by the verified PKG workflow.
           docker run --rm \
             -v "$OO_SDK:/oo:ro" \
             -v "$STAGE:/stage" \
@@ -620,7 +625,7 @@ jobs:
               set_sfo CONTENT_ID Utf8 48 "$CONTENT_ID"
               set_sfo DOWNLOAD_DATA_SIZE Integer 4 0
               set_sfo SYSTEM_VER Integer 4 0
-              set_sfo TITLE Utf8 128 "OpenOrbis Graphics Diagnostic"
+              set_sfo TITLE Utf8 128 "OpenOrbis Official Graphics Sample"
               set_sfo TITLE_ID Utf8 12 "BREW00082"
               set_sfo VERSION Utf8 8 "01.00"
 
