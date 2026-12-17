@@ -130,13 +130,18 @@ jobs:
           cp pkg.gp4 "$RUNNER_TEMP/"
           cp sce_sys/param.sfo "$RUNNER_TEMP/"
 
-      - name: Upload installable package and metadata
+          # Publish the package and its exact GP4/SFO inputs together for independent audit.
+          AUDIT_DIR="$RUNNER_TEMP/ps4-pkg-audit"
+          mkdir -p "$AUDIT_DIR"
+          cp "$PKG" "$AUDIT_DIR/"
+          cp pkg.gp4 "$AUDIT_DIR/"
+          cp sce_sys/param.sfo "$AUDIT_DIR/"
+          sha256sum "$AUDIT_DIR"/* | tee "$AUDIT_DIR/SHA256SUMS"
+
+      - name: Upload installable package and audit metadata
         uses: actions/upload-artifact@v4
         with:
           name: ps4-simpsons-installable-pkg
-          path: |
-            ${{ runner.temp }}/*.pkg
-            ${{ runner.temp }}/pkg.gp4
-            ${{ runner.temp }}/param.sfo
+          path: ${{ runner.temp }}/ps4-pkg-audit/
           if-no-files-found: error
           retention-days: 14
