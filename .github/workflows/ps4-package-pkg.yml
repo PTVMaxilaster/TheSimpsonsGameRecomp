@@ -1,5 +1,5 @@
 name: Package integrated Simpsons PS4 build
-# Packaging source is pinned to the verified successful toolchain run 214.
+# Packaging source is pinned to the verified successful diagnostic build run 215.
 # Audit outputs are grouped in one directory so Actions publishes all of them.
 # Compatibility PRXs are staged from the pinned OpenOrbis v0.5.4 Piglet sample.
 
@@ -9,7 +9,7 @@ on:
       source_run_id:
         description: "Successful PS4 C++23 build run ID"
         required: true
-        default: "49975494967"
+        default: "50031631904"
   push:
     branches: [ps4-port]
     paths:
