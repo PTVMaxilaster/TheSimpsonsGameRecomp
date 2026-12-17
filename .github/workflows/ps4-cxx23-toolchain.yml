@@ -489,9 +489,12 @@ jobs:
           llvm-readelf-22 -d "$GAME_ELF" | tee "$RUNNER_TEMP/simpsons-package/game-elf-dynamic.txt"
           grep -q "librexruntime.so" "$RUNNER_TEMP/simpsons-package/game-elf-dynamic.txt"
 
-          llvm-readelf-22 -h -l -d "$RUNNER_TEMP/simpsons-package/eboot.bin" \
-            | tee "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
-          grep -q "FreeBSD" "$RUNNER_TEMP/simpsons-package/eboot-readelf.txt"
+          # readelf inspects the Orbis ELF intermediate; eboot.bin is the
+          # final fake-signed SELF container and is validated by its SELF magic.
+          llvm-readelf-22 -h -l -d "$RUNNER_TEMP/simpsons-package/eboot.oelf" \
+            | tee "$RUNNER_TEMP/simpsons-package/eboot-oelf-readelf.txt"
+          grep -q "FreeBSD" "$RUNNER_TEMP/simpsons-package/eboot-oelf-readelf.txt"
+          grep -Eq 'Type:[[:space:]]+OS Specific: \(fe18\)' "$RUNNER_TEMP/simpsons-package/eboot-oelf-readelf.txt"
 
           RUNTIME_SO="$RUNNER_TEMP/simpsons-orbis/rexglue-output/librexruntime.so"
           test -s "$RUNTIME_SO"
