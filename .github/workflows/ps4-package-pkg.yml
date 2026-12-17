@@ -89,10 +89,13 @@ jobs:
           image.save(sys.argv[1], format="PNG", optimize=True)
           PY
 
-          # Include the standard OpenOrbis compatibility modules when present.
+          # These compatibility modules are shipped by OpenOrbis in samples/piglet,
+          # not in bin/data/modules. Require both so the package cannot silently
+          # omit the SDK modules used by known-good homebrew package layouts.
           for module in libc.prx libSceFios2.prx; do
-            candidate="$OO_SDK/bin/data/modules/$module"
-            if [ -s "$candidate" ]; then cp "$candidate" "$STAGE/sce_module/$module"; fi
+            candidate="$OO_SDK/samples/piglet/sce_module/$module"
+            test -s "$candidate"
+            cp "$candidate" "$STAGE/sce_module/$module"
           done
           if [ -s "$OO_SDK/samples/piglet/sce_sys/about/right.sprx" ]; then
             cp "$OO_SDK/samples/piglet/sce_sys/about/right.sprx" "$STAGE/sce_sys/about/right.sprx"
@@ -119,8 +122,7 @@ jobs:
           cd "$STAGE"
           FILES=(eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_module/librexruntime.prx simpsons-modkit.json)
           [ ! -f sce_sys/about/right.sprx ] || FILES+=(sce_sys/about/right.sprx)
-          [ ! -f sce_module/libc.prx ] || FILES+=(sce_module/libc.prx)
-          [ ! -f sce_module/libSceFios2.prx ] || FILES+=(sce_module/libSceFios2.prx)
+          FILES+=(sce_module/libc.prx sce_module/libSceFios2.prx)
           "$OO_SDK/bin/linux/create-gp4" -out pkg.gp4 --content-id="$CONTENT_ID" --files "${FILES[*]}"
           "$OO_SDK/bin/linux/PkgTool.Core" pkg_build pkg.gp4 "$RUNNER_TEMP/pkg-output"
 
