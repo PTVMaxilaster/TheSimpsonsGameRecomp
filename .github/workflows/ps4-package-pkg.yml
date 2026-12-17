@@ -6,7 +6,7 @@ on:
       source_run_id:
         description: "Successful PS4 C++23 build run ID"
         required: true
-        default: "49969393934"
+        default: "49975494967"
   push:
     branches: [ps4-port]
     paths:
@@ -35,7 +35,7 @@ jobs:
         with:
           name: ps4-simpsons-integrated-fself
           path: source
-          run-id: ${{ github.event.inputs.source_run_id || '49969393934' }}
+          run-id: ${{ github.event.inputs.source_run_id || '49975494967' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download pinned OpenOrbis packaging tools
