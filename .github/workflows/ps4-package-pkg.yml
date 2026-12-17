@@ -1,4 +1,5 @@
 name: Package integrated Simpsons PS4 build
+# Packaging source is pinned to the verified successful toolchain run 214.
 
 on:
   workflow_dispatch:
