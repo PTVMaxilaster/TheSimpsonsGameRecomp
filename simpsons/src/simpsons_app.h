@@ -107,8 +107,14 @@ class SimpsonsApp : public rex::ReXApp {
     debug_menu::Init(config_path());
     game_ui::Init(runtime(), window());
     InitCutsceneSkip(runtime(), window());
+    // Only run subsystem shutdown after the complete game setup succeeded.
+    // OnInitialize can fail earlier (for example, when default.xex has not
+    // been imported yet), but the platform entry point still calls OnDestroy.
+    post_setup_complete_ = true;
   }
   void OnShutdown() override {
+    if (!post_setup_complete_) return;
+    post_setup_complete_ = false;
     ShutdownCutsceneSkip();
     spawner::Shutdown();
     modkit_game::Shutdown();
@@ -133,4 +139,7 @@ class SimpsonsApp : public rex::ReXApp {
   // void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override {}
   // void OnShutdown() override {}
   // void OnConfigurePaths(rex::PathConfig& paths) override {}
+
+ private:
+  bool post_setup_complete_ = false;
 };
