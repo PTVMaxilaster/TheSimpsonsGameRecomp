@@ -7,6 +7,7 @@
 
 #include <rex/rex_app.h>
 #include <rex/runtime.h>
+#include <rex/logging.h>
 #include "achievements.h"
 #include "game_menu.h"
 #include "game_prompts.h"
@@ -54,6 +55,13 @@ class SimpsonsApp : public rex::ReXApp {
         PPCImageConfig));
   }
 
+  void OnPostInitLogging() override {
+    REXLOG_INFO("[PS4-STARTUP] phase=logging-ready");
+  }
+  void OnPreSetup(rex::RuntimeConfig& config) override {
+    (void)config;
+    REXLOG_INFO("[PS4-STARTUP] phase=before-graphics-presentation");
+  }
   void OnConfigurePaths(rex::PathConfig& paths) override {
 #if REX_PLATFORM_ORBIS
     // /app0 is read-only on PS4. Keep imported game content and editable
@@ -82,14 +90,18 @@ class SimpsonsApp : public rex::ReXApp {
     }
   }
   void OnPostLoadXexImage() override {
+    REXLOG_INFO("[PS4-STARTUP] phase=xex-loaded-before-patches");
     ApplyInkOutlineOptions(runtime()->memory());
     ApplyEyeShadingOptions(runtime()->memory());
     ApplyPhysicsStepOptions(runtime()->memory());
   }
   void OnLoadXexImage(std::string& image) override {
+    REXLOG_INFO("[PS4-STARTUP] phase=before-xex-load path={}", image);
     modkit_game::Prepare(runtime());
+    REXLOG_INFO("[PS4-STARTUP] phase=after-modkit-prepare");
   }
   void OnPostSetup() override {
+    REXLOG_INFO("[PS4-STARTUP] phase=post-setup-begin");
     // Before anything takes guest memory for itself.
     host_memory::Init(runtime()->memory());
     modkit_game::InitText(runtime());
@@ -111,8 +123,21 @@ class SimpsonsApp : public rex::ReXApp {
     // OnInitialize can fail earlier (for example, when default.xex has not
     // been imported yet), but the platform entry point still calls OnDestroy.
     post_setup_complete_ = true;
+    REXLOG_INFO("[PS4-STARTUP] phase=post-setup-complete");
+  }
+  void OnPreLaunchModule() override {
+    REXLOG_INFO("[PS4-STARTUP] phase=pre-launch-module");
+  }
+  void OnPostLaunchModule(rex::system::XThread* thread) override {
+    (void)thread;
+    REXLOG_INFO("[PS4-STARTUP] phase=module-thread-created");
+  }
+  void OnGuestThreadExit(rex::system::XThread* thread) override {
+    (void)thread;
+    REXLOG_ERROR("[PS4-STARTUP] guest-main-thread-exited");
   }
   void OnShutdown() override {
+    REXLOG_INFO("[PS4-STARTUP] phase=shutdown-begin setup_complete={}", post_setup_complete_);
     if (!post_setup_complete_) return;
     post_setup_complete_ = false;
     ShutdownCutsceneSkip();
