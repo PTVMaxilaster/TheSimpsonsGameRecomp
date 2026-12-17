@@ -586,33 +586,44 @@ jobs:
             cp "$SAMPLE/sce_sys/about/right.prx" "$STAGE/sce_sys/about/right.sprx"
           fi
 
-          CONTENT_ID="IV0000-BREW00082_00-GRAPHICSEX000000"
-          SFO="$STAGE/sce_sys/param.sfo"
-          "$OO_SDK/bin/linux/PkgTool.Core" sfo_new "$SFO"
-          set_sfo() { "$OO_SDK/bin/linux/PkgTool.Core" sfo_setentry "$SFO" "$1" --type "$2" --maxsize "$3" --value "$4"; }
-          set_sfo APP_TYPE Integer 4 1
-          set_sfo APP_VER Utf8 8 "01.00"
-          set_sfo ATTRIBUTE Integer 4 0
-          set_sfo CATEGORY Utf8 4 "gd"
-          set_sfo CONTENT_ID Utf8 48 "$CONTENT_ID"
-          set_sfo DOWNLOAD_DATA_SIZE Integer 4 0
-          set_sfo SYSTEM_VER Integer 4 0
-          set_sfo TITLE Utf8 128 "OpenOrbis Graphics Diagnostic"
-          set_sfo TITLE_ID Utf8 12 "BREW00082"
-          set_sfo VERSION Utf8 8 "01.00"
+          # PkgTool.Core requires the Ubuntu 20.04 OpenSSL 1.1 runtime.
+          # Run only packaging inside the same compatible userspace used by the verified PKG workflow.
+          docker run --rm \
+            -v "$OO_SDK:/oo:ro" \
+            -v "$STAGE:/stage" \
+            -v "$OUT:/out" \
+            -w /stage ubuntu:20.04 bash -euo pipefail -c '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                ca-certificates curl tar python3 python3-pil libicu66 libssl1.1
+              rm -rf /var/lib/apt/lists/*
 
-          cd "$STAGE"
-          FILES=(eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_module/libc.prx sce_module/libSceFios2.prx)
-          [ ! -f sce_sys/about/right.sprx ] || FILES+=(sce_sys/about/right.sprx)
-          "$OO_SDK/bin/linux/create-gp4" -out pkg.gp4 --content-id="$CONTENT_ID" --files "${FILES[*]}"
-          "$OO_SDK/bin/linux/PkgTool.Core" pkg_build pkg.gp4 "$OUT/pkg"
-          PKG="$(find "$OUT/pkg" -maxdepth 1 -type f -name '*.pkg' -print -quit)"
-          test -n "$PKG"
-          "$OO_SDK/bin/linux/PkgTool.Core" pkg_validate "$PKG"
-          cp pkg.gp4 "$OUT/pkg.gp4"
-          cp "$SFO" "$OUT/param.sfo"
-          sha256sum "$PKG" "$OUT/pkg.gp4" "$OUT/param.sfo" | tee "$OUT/SHA256SUMS"
+              CONTENT_ID="IV0000-BREW00082_00-GRAPHICSEX000000"
+              SFO="/stage/sce_sys/param.sfo"
+              "/oo/bin/linux/PkgTool.Core" sfo_new "$SFO"
+              set_sfo() { "/oo/bin/linux/PkgTool.Core" sfo_setentry "$SFO" "$1" --type "$2" --maxsize "$3" --value "$4"; }
+              set_sfo APP_TYPE Integer 4 1
+              set_sfo APP_VER Utf8 8 "01.00"
+              set_sfo ATTRIBUTE Integer 4 0
+              set_sfo CATEGORY Utf8 4 "gd"
+              set_sfo CONTENT_ID Utf8 48 "$CONTENT_ID"
+              set_sfo DOWNLOAD_DATA_SIZE Integer 4 0
+              set_sfo SYSTEM_VER Integer 4 0
+              set_sfo TITLE Utf8 128 "OpenOrbis Graphics Diagnostic"
+              set_sfo TITLE_ID Utf8 12 "BREW00082"
+              set_sfo VERSION Utf8 8 "01.00"
 
+              FILES=(eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_module/libc.prx sce_module/libSceFios2.prx)
+              [ ! -f sce_sys/about/right.sprx ] || FILES+=(sce_sys/about/right.sprx)
+              "/oo/bin/linux/create-gp4" -out pkg.gp4 --content-id="$CONTENT_ID" --files "${FILES[*]}"
+              "/oo/bin/linux/PkgTool.Core" pkg_build pkg.gp4 /out/pkg
+              PKG="$(find /out/pkg -maxdepth 1 -type f -name "*.pkg" -print -quit)"
+              test -n "$PKG"
+              "/oo/bin/linux/PkgTool.Core" pkg_validate "$PKG"
+              cp pkg.gp4 /out/pkg.gp4
+              cp "$SFO" /out/param.sfo
+              sha256sum "$PKG" /out/pkg.gp4 /out/param.sfo | tee /out/SHA256SUMS
+            '
       - name: Upload independent OpenOrbis graphics diagnostic PKG
         uses: actions/upload-artifact@v4
         with:
