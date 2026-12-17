@@ -38,7 +38,7 @@ jobs:
         with:
           name: ps4-simpsons-integrated-fself
           path: source
-          run-id: ${{ github.event.inputs.source_run_id || '49975494967' }}
+          run-id: ${{ github.event.inputs.source_run_id || '50031631904' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download pinned OpenOrbis packaging tools
