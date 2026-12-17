@@ -558,6 +558,11 @@ jobs:
           STAGE="$OUT/stage"
           mkdir -p "$SOURCE" "$STAGE/sce_sys/about" "$STAGE/sce_module" "$OUT/pkg"
           cp -a "$SAMPLE/." "$SOURCE/"
+          # The upstream sample sources include ../../_common/* from graphics/main.cpp.
+          # Preserve that relative layout beside the staged graphics directory.
+          cp -a "$OO_SDK/samples/_common" "$OUT/_common"
+          test -s "$OUT/_common/graphics.h"
+          test -s "$OUT/_common/graphics.cpp"
           test -s "$SOURCE/Makefile"
           test -s "$SOURCE/graphics/main.cpp"
           test -s "$OO_SDK/samples/_common/graphics.cpp"
