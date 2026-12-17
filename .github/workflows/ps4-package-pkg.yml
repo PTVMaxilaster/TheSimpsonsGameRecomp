@@ -1,6 +1,7 @@
 name: Package integrated Simpsons PS4 build
 # Packaging source is pinned to the verified successful toolchain run 214.
 # Audit outputs are grouped in one directory so Actions publishes all of them.
+# Compatibility PRXs are staged from the pinned OpenOrbis v0.5.4 Piglet sample.
 
 on:
   workflow_dispatch:
