@@ -554,7 +554,7 @@ jobs:
           set -euo pipefail
           SAMPLE="$OO_SDK/samples/graphics"
           OUT="$RUNNER_TEMP/openorbis-graphics-diagnostic"
-          SOURCE="$OUT/source"
+          SOURCE="$OUT/graphics"
           STAGE="$OUT/stage"
           mkdir -p "$SOURCE" "$STAGE/sce_sys/about" "$STAGE/sce_module" "$OUT/pkg"
           cp -a "$SAMPLE/." "$SOURCE/"
