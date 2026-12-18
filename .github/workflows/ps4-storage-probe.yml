@@ -175,9 +175,9 @@ jobs:
           name: openorbis-storage-probe-pkg
           path: |
             ${{ runner.temp }}/storage-probe/*.pkg
-            \${{ runner.temp }}/storage-probe/pkg.gp4
-            \${{ runner.temp }}/storage-probe/param.sfo
-            \${{ runner.temp }}/storage-probe/SHA256SUMS
-            \${{ runner.temp }}/storage-probe/storage-probe-main.cpp
+            ${{ runner.temp }}/storage-probe/pkg.gp4
+            ${{ runner.temp }}/storage-probe/param.sfo
+            ${{ runner.temp }}/storage-probe/SHA256SUMS
+            ${{ runner.temp }}/storage-probe/storage-probe-main.cpp
           if-no-files-found: error
           retention-days: 14
