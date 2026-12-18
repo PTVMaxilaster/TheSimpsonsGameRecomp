@@ -107,7 +107,7 @@ jobs:
               apt-get update
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates libicu66 libssl1.1
               rm -rf /var/lib/apt/lists/*
-              CONTENT_ID="IV0000-BREW00083_00-STORAGEPROBE00000"
+              CONTENT_ID="IV0000-BREW00083_00-STORAGEPROBE0000"
               SFO="/stage/sce_sys/param.sfo"
               "/oo/bin/linux/PkgTool.Core" sfo_new "$SFO"
               set_sfo() { "/oo/bin/linux/PkgTool.Core" sfo_setentry "$SFO" "$1" --type "$2" --maxsize "$3" --value "$4"; }
