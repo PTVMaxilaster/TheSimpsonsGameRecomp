@@ -123,7 +123,7 @@ jobs:
               set_sfo VERSION Utf8 8 "01.00"
               FILES=(eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_module/libc.prx sce_module/libSceFios2.prx)
               [ ! -f sce_sys/about/right.sprx ] || FILES+=(sce_sys/about/right.sprx)
-              "/oo/bin/linux/create-gp4" -out pkg.gp4 --content-id="$CONTENT_ID" --files "\${FILES[*]}"
+              "/oo/bin/linux/create-gp4" -out pkg.gp4 --content-id="$CONTENT_ID" --files "${FILES[*]}"
               "/oo/bin/linux/PkgTool.Core" pkg_build pkg.gp4 /out/pkg
               PKG="$(find /out/pkg -maxdepth 1 -type f -name "*.pkg" -print -quit)"
               test -n "$PKG"
@@ -139,7 +139,7 @@ jobs:
         with:
           name: openorbis-storage-probe-pkg
           path: |
-            \${{ runner.temp }}/storage-probe/*.pkg
+            ${{ runner.temp }}/storage-probe/*.pkg
             \${{ runner.temp }}/storage-probe/pkg.gp4
             \${{ runner.temp }}/storage-probe/param.sfo
             \${{ runner.temp }}/storage-probe/SHA256SUMS
