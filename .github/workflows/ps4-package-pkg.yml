@@ -14,10 +14,6 @@ on:
         description: "Successful PS4 C++23 build run ID"
         required: true
         default: "50313382161"
-  push:
-    branches: [ps4-port]
-    paths:
-
 permissions:
   actions: read
   contents: read
