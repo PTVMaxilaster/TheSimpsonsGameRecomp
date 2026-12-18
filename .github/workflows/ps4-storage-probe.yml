@@ -58,26 +58,61 @@ jobs:
           import sys
           p = Path(sys.argv[1])
           s = p.read_text()
-          old = "int main()\n{"
-          new = """static void write_storage_probe(const char* phase)
+          s = s.replace("#include <errno.h>", "#include <errno.h>\n#include <fcntl.h>\n#include <sys/stat.h>\n#include <unistd.h>")
+          s = s.replace("int main()\n{", r"""
+          struct ProbeResult { int open_errno; int write_errno; int close_errno; bool ok; };
+
+          static ProbeResult try_write(const char* path)
           {
-              FILE* f = std::fopen("/data/oo-storage-probe.txt", "a");
-              if (f) {
-                  std::fprintf(f, "%s errno=%d\\n", phase, errno);
-                  std::fflush(f);
-                  std::fclose(f);
-              }
+              ProbeResult r = {0, 0, 0, false};
+              int fd = open(path, O_WRONLY | O_CREAT | O_APPEND, 0666);
+              if (fd < 0) { r.open_errno = errno; return r; }
+              const char payload[] = "OpenOrbis storage probe reached this path\\n";
+              ssize_t n = write(fd, payload, sizeof(payload) - 1);
+              if (n < 0) r.write_errno = errno;
+              else if (n != (ssize_t)(sizeof(payload) - 1)) r.write_errno = EIO;
+              if (close(fd) < 0) r.close_errno = errno;
+              r.ok = (n == (ssize_t)(sizeof(payload) - 1) && r.close_errno == 0);
+              return r;
           }
 
           int main()
-          {"""
-          if old not in s:
-              raise SystemExit("Could not locate official sample main()")
-          s = s.replace(old, new, 1)
-          s = s.replace("#include <errno.h>", "#include <errno.h>\n#include <cstdio>", 1)
-          s = s.replace("    // No buffering", "    write_storage_probe(\"main-entered\");\n\n    // No buffering", 1)
-          s = s.replace("    scene->FrameBufferClear();", "    write_storage_probe(\"videoout-initialized\");\n    scene->FrameBufferClear();", 1)
-          s = s.replace("    // Draw loop", "    write_storage_probe(\"graphics-loop-entered\");\n\n    // Draw loop", 1)
+          {""", 1)
+          marker = "    // No buffering"
+          inject = r"""
+              ProbeResult dataResult = try_write("/data/oo-storage-probe.txt");
+              mkdir("/user/data/BREW00083", 0777);
+              ProbeResult userResult = try_write("/user/data/BREW00083/oo-storage-probe.txt");
+
+          """
+          if marker not in s:
+              raise SystemExit("Could not find main() insertion point")
+          s = s.replace(marker, inject + marker, 1)
+          old_loop = """    // Draw loop
+              for (;;)
+              {
+                  // Draw the mandelbrot
+                  drawMandelbrot(scene);
+
+                  // Submit the frame buffer"""
+          if old_loop not in s:
+              old_loop = """    // Draw loop
+              for (;;)
+              {
+                  // Draw the mandelbrot
+                  drawMandelbrot(scene);
+
+                  // Submit the frame buffer"""
+          # Replace the draw call only; use a clear status screen with separate path indicators.
+          s = s.replace("        // Draw the mandelbrot\n        drawMandelbrot(scene);", r"""
+                  scene->FrameBufferFill({ 24, 24, 24 });
+                  Color good = { 0, 220, 0 };
+                  Color bad = { 220, 0, 0 };
+                  scene->DrawRectangle(120, 180, 1680, 180, dataResult.ok ? good : bad);
+                  scene->DrawRectangle(120, 460, 1680, 180, userResult.ok ? good : bad);
+                  // A green upper bar means /data is writable; a green lower bar means
+                  // /user/data/BREW00083 is writable. Red means that attempt failed.
+          """, 1)
           p.write_text(s)
           PY
 
