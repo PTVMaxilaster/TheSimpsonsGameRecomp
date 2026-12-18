@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cerrno>
 #include <cstdlib>
 #include <fcntl.h>
 #include <unistd.h>
@@ -16,23 +17,46 @@
 #include <rex/ui/windowed_app_context_ps4.h>
 
 namespace {
+constexpr char kStartupReport[] = "/data/simpsons-early-startup.txt";
+
 void WritePS4StartupMarker(const char* phase) {
-  // Match the known-good OpenOrbis probe: use open/write directly in /data,
-  // with no directory creation or stdio buffering before the runtime starts.
-  const int fd = ::open("/data/simpsons-early-startup.txt",
-                        O_WRONLY | O_CREAT | O_APPEND, 0666);
+  // Keep the report path identical to the successful OpenOrbis storage probe.
+  // Record syscall results instead of silently discarding failures.
+  const int fd = ::open(kStartupReport, O_WRONLY | O_CREAT | O_APPEND, 0666);
   if (fd < 0) return;
-  (void)::write(fd, phase, std::strlen(phase));
-  (void)::write(fd, "\n", 1);
-  (void)::close(fd);
+
+  const size_t phase_size = std::strlen(phase);
+  const ssize_t phase_written = ::write(fd, phase, phase_size);
+  const int phase_errno = phase_written < 0 ? errno : 0;
+  const char newline = '\n';
+  const ssize_t newline_written = ::write(fd, &newline, 1);
+  const int newline_errno = newline_written < 0 ? errno : 0;
+  const int close_result = ::close(fd);
+  const int close_errno = close_result < 0 ? errno : 0;
+
+  // A second compact status line makes short writes and close failures visible
+  // whenever the file itself is writable.
+  const int status_fd = ::open(kStartupReport, O_WRONLY | O_CREAT | O_APPEND, 0666);
+  if (status_fd >= 0) {
+    char status[96];
+    const int n = std::snprintf(status, sizeof(status),
+        "write=%ld/%zu write_errno=%d newline=%ld close=%d close_errno=%d\n",
+        static_cast<long>(phase_written), phase_size, phase_errno,
+        static_cast<long>(newline_written), close_result, close_errno);
+    if (n > 0) (void)::write(status_fd, status,
+                             static_cast<size_t>(n) < sizeof(status)
+                                 ? static_cast<size_t>(n) : sizeof(status) - 1);
+    (void)::close(status_fd);
+  }
+}
+
+__attribute__((constructor(101))) void RecordBeforeMain() {
+  WritePS4StartupMarker("global-constructor-entered");
 }
 }  // namespace
 
 extern "C" int main(int argc, char** argv) {
   WritePS4StartupMarker("main-entered");
-  // PS4 home-screen launches generally provide no useful command line. Keep
-  // the entry point deliberately small; launch-argument file support can be
-  // added once the runtime's persistent-data layout is finalized.
   auto remaining = rex::cvar::Init(argc, argv);
   WritePS4StartupMarker("cvars-initialized");
   rex::cvar::ApplyEnvironment();
@@ -72,12 +96,7 @@ extern "C" int main(int argc, char** argv) {
 
   WritePS4StartupMarker("before-logging-shutdown");
   rex::ShutdownLogging();
-
-  // Returning from main() is reported by the PS4 runtime as CE-34878-0.
-  // Keep the title alive after orderly shutdown; the user closes it with
-  // the PS button, matching the Orbis platform's normal title lifecycle.
   for (;;) {
     sceKernelUsleep(5 * 1000 * 1000);
   }
-
 }
