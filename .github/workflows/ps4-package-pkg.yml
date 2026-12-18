@@ -4,8 +4,6 @@ name: Package integrated Simpsons PS4 build
 # Compatibility PRXs are staged from the pinned OpenOrbis v0.5.4 Piglet sample.
 
 on:
-  push:
-    branches: [ps4-port]
   workflow_run:
     workflows: ["PS4 C++23 toolchain bootstrap"]
     types: [completed]
@@ -22,7 +20,7 @@ permissions:
 
 jobs:
   package:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     container: ubuntu:20.04
     timeout-minutes: 30
