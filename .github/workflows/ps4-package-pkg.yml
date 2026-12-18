@@ -4,6 +4,8 @@ name: Package integrated Simpsons PS4 build
 # Compatibility PRXs are staged from the pinned OpenOrbis v0.5.4 Piglet sample.
 
 on:
+  push:
+    branches: [ps4-port]
   workflow_run:
     workflows: ["PS4 C++23 toolchain bootstrap"]
     types: [completed]
@@ -13,7 +15,7 @@ on:
       source_run_id:
         description: "Successful PS4 C++23 build run ID"
         required: true
-        default: "50313382161"
+        default: "50335509660"
 permissions:
   actions: read
   contents: read
@@ -38,7 +40,7 @@ jobs:
         with:
           name: ps4-simpsons-integrated-fself
           path: source
-          run-id: ${{ github.event.workflow_run.id || github.event.inputs.source_run_id || '50313382161' }}
+          run-id: ${{ github.event.workflow_run.id || github.event.inputs.source_run_id || '50335509660' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download pinned OpenOrbis packaging tools
