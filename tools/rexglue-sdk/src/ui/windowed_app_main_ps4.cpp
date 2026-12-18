@@ -1,9 +1,8 @@
 #include <algorithm>
 #include <cstdlib>
-#include <cstdio>
-#include <cerrno>
+#include <fcntl.h>
+#include <unistd.h>
 #include <cstring>
-#include <sys/stat.h>
 #include <map>
 #include <memory>
 #include <string>
@@ -18,18 +17,14 @@
 
 namespace {
 void WritePS4StartupMarker(const char* phase) {
-  // /data was confirmed writable by the standalone OpenOrbis storage probe.
-  // Keep this independent of ReXGlue logging and graphics initialization.
-  (void)::mkdir("/data/simpsons", 0777);
-  FILE* file = std::fopen("/data/simpsons/early-startup.txt", "a");
-  if (!file) {
-    file = std::fopen("/data/simpsons-early-startup.txt", "a");
-  }
-  if (file) {
-    std::fprintf(file, "%s errno=%d (%s)\\n", phase, errno, std::strerror(errno));
-    std::fflush(file);
-    std::fclose(file);
-  }
+  // Match the known-good OpenOrbis probe: use open/write directly in /data,
+  // with no directory creation or stdio buffering before the runtime starts.
+  const int fd = ::open("/data/simpsons-early-startup.txt",
+                        O_WRONLY | O_CREAT | O_APPEND, 0666);
+  if (fd < 0) return;
+  (void)::write(fd, phase, std::strlen(phase));
+  (void)::write(fd, "\n", 1);
+  (void)::close(fd);
 }
 }  // namespace
 
