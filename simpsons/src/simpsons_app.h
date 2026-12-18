@@ -8,6 +8,9 @@
 #include <rex/rex_app.h>
 #include <rex/runtime.h>
 #include <rex/logging.h>
+#include <cstdio>
+#include <cerrno>
+#include <cstring>
 #include "achievements.h"
 #include "game_menu.h"
 #include "game_prompts.h"
@@ -57,6 +60,7 @@ class SimpsonsApp : public rex::ReXApp {
 
   void OnPostInitLogging() override {
     REXLOG_INFO("[PS4-STARTUP] phase=logging-ready");
+    REXLOG_INFO("[PS4-STARTUP] path-probe: {}", path_setup_status_);
   }
   void OnPreSetup(rex::RuntimeConfig& config) override {
     (void)config;
@@ -72,10 +76,30 @@ class SimpsonsApp : public rex::ReXApp {
       paths.game_data_root = paths.user_data_root / "game";
     paths.config_path = paths.user_data_root / "simpsons.toml";
 
-    // Create the expected import directory on first launch. The runtime's
-    // missing-default.xex diagnostic tells the user what must be copied here.
-    std::error_code ec;
-    std::filesystem::create_directories(paths.game_data_root, ec);
+    // Probe writable title storage before graphics/runtime initialization.
+    // Keep a plain-text report in /data so a failed log-directory setup is
+    // still diagnosable over FTP.
+    std::error_code user_ec;
+    std::filesystem::create_directories(paths.user_data_root, user_ec);
+    std::error_code game_ec;
+    if (!user_ec)
+      std::filesystem::create_directories(paths.game_data_root, game_ec);
+    std::error_code logs_ec;
+    if (!user_ec)
+      std::filesystem::create_directories(paths.user_data_root / "logs", logs_ec);
+
+    path_setup_status_ = fmt::format(
+        "user_root={} user_error={} game_root={} game_error={} logs_root={} logs_error={}",
+        paths.user_data_root.string(), user_ec ? user_ec.message() : "none",
+        paths.game_data_root.string(), game_ec ? game_ec.message() : "none",
+        (paths.user_data_root / "logs").string(), logs_ec ? logs_ec.message() : "none");
+
+    if (FILE* probe = std::fopen("/data/simpsons-path-probe.txt", "w")) {
+      std::fprintf(probe, "%s\n", path_setup_status_.c_str());
+      std::fclose(probe);
+    } else {
+      path_setup_status_ += fmt::format(" probe_write_error={}", std::strerror(errno));
+    }
 #endif
     const std::string quick = rex::cvar::GetFlagByName("quick_launch_level");
     const std::string preview = rex::cvar::GetFlagByName("mods_editor_preview");
@@ -167,4 +191,5 @@ class SimpsonsApp : public rex::ReXApp {
 
  private:
   bool post_setup_complete_ = false;
+  std::string path_setup_status_ = "OnConfigurePaths was not reached";
 };
