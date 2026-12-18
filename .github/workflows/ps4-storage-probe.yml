@@ -81,9 +81,12 @@ jobs:
           p.write_text(s)
           PY
 
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lld
+          command -v ld.lld
           export OO_PS4_TOOLCHAIN="$OO_SDK"
           export PATH="$OO_SDK/bin/linux:$PATH"
-          make -C "$SOURCE" CC=clang CCX=clang++ LD=ld.lld eboot.bin
+          make -C "$SOURCE" CC=clang CCX=clang++ LD="$(command -v ld.lld)" eboot.bin
           test -s "$SOURCE/eboot.bin"
           cp "$SOURCE/eboot.bin" "$STAGE/eboot.bin"
           cp "$SOURCE/sce_sys/icon0.png" "$STAGE/sce_sys/icon0.png"
