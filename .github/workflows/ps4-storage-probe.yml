@@ -1,0 +1,145 @@
+name: OpenOrbis writable storage probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ps4-port]
+    paths:
+      - ".github/workflows/ps4-storage-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  storage-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout ps4-port
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Download pinned OpenOrbis SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/openorbis"
+          curl -fL --retry 3 \
+            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz \
+            -o "$RUNNER_TEMP/openorbis.tar.gz"
+          echo "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  $RUNNER_TEMP/openorbis.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/openorbis.tar.gz" -C "$RUNNER_TEMP/openorbis"
+          LINK_SCRIPT="$(find "$RUNNER_TEMP/openorbis" -name link.x -print -quit)"
+          test -n "$LINK_SCRIPT"
+          SDK_ROOT="$(dirname "$LINK_SCRIPT")"
+          test -x "$SDK_ROOT/bin/linux/create-fself"
+          test -x "$SDK_ROOT/bin/linux/create-gp4"
+          echo "OO_SDK=$SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Build official graphics sample with early /data probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/storage-probe"
+          SOURCE="$OUT/graphics"
+          STAGE="$OUT/stage"
+          mkdir -p "$SOURCE" "$STAGE/sce_sys/about" "$STAGE/sce_module" "$OUT/pkg"
+          cp -a "$OO_SDK/samples/graphics/." "$SOURCE/"
+          cp -a "$OO_SDK/samples/_common" "$OUT/_common"
+          test -s "$OUT/_common/graphics.h"
+          test -s "$SOURCE/graphics/main.cpp"
+          test -s "$SOURCE/Makefile"
+          test -s "$SOURCE/sce_module/libc.prx"
+          test -s "$SOURCE/sce_module/libSceFios2.prx"
+
+          python3 - "$SOURCE/graphics/main.cpp" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          old = "int main()\n{"
+          new = """static void write_storage_probe(const char* phase)
+          {
+              FILE* f = std::fopen("/data/oo-storage-probe.txt", "a");
+              if (f) {
+                  std::fprintf(f, "%s errno=%d\\n", phase, errno);
+                  std::fflush(f);
+                  std::fclose(f);
+              }
+          }
+
+          int main()
+          {"""
+          if old not in s:
+              raise SystemExit("Could not locate official sample main()")
+          s = s.replace(old, new, 1)
+          s = s.replace("#include <errno.h>", "#include <errno.h>\n#include <cstdio>", 1)
+          s = s.replace("    // No buffering", "    write_storage_probe(\"main-entered\");\n\n    // No buffering", 1)
+          s = s.replace("    scene->FrameBufferClear();", "    write_storage_probe(\"videoout-initialized\");\n    scene->FrameBufferClear();", 1)
+          s = s.replace("    // Draw loop", "    write_storage_probe(\"graphics-loop-entered\");\n\n    // Draw loop", 1)
+          p.write_text(s)
+          PY
+
+          export OO_PS4_TOOLCHAIN="$OO_SDK"
+          export PATH="$OO_SDK/bin/linux:$PATH"
+          make -C "$SOURCE" CC=clang CCX=clang++ LD=ld.lld eboot.bin
+          test -s "$SOURCE/eboot.bin"
+          cp "$SOURCE/eboot.bin" "$STAGE/eboot.bin"
+          cp "$SOURCE/sce_sys/icon0.png" "$STAGE/sce_sys/icon0.png"
+          cp "$SOURCE/sce_module/libc.prx" "$STAGE/sce_module/libc.prx"
+          cp "$SOURCE/sce_module/libSceFios2.prx" "$STAGE/sce_module/libSceFios2.prx"
+          if [ -s "$SOURCE/sce_sys/about/right.prx" ]; then
+            cp "$SOURCE/sce_sys/about/right.prx" "$STAGE/sce_sys/about/right.sprx"
+          elif [ -s "$SOURCE/sce_sys/about/right.sprx" ]; then
+            cp "$SOURCE/sce_sys/about/right.sprx" "$STAGE/sce_sys/about/right.sprx"
+          fi
+          cp "$SOURCE/graphics/main.cpp" "$OUT/storage-probe-main.cpp"
+
+          docker run --rm \
+            -v "$OO_SDK:/oo:ro" \
+            -v "$STAGE:/stage" \
+            -v "$OUT:/out" \
+            -w /stage ubuntu:20.04 bash -euo pipefail -c '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates libicu66 libssl1.1
+              rm -rf /var/lib/apt/lists/*
+              CONTENT_ID="IV0000-BREW00083_00-STORAGEPROBE00000"
+              SFO="/stage/sce_sys/param.sfo"
+              "/oo/bin/linux/PkgTool.Core" sfo_new "$SFO"
+              set_sfo() { "/oo/bin/linux/PkgTool.Core" sfo_setentry "$SFO" "$1" --type "$2" --maxsize "$3" --value "$4"; }
+              set_sfo APP_TYPE Integer 4 1
+              set_sfo APP_VER Utf8 8 "01.00"
+              set_sfo ATTRIBUTE Integer 4 0
+              set_sfo CATEGORY Utf8 4 "gd"
+              set_sfo CONTENT_ID Utf8 48 "$CONTENT_ID"
+              set_sfo DOWNLOAD_DATA_SIZE Integer 4 0
+              set_sfo SYSTEM_VER Integer 4 0
+              set_sfo TITLE Utf8 128 "OpenOrbis Storage Probe"
+              set_sfo TITLE_ID Utf8 12 "BREW00083"
+              set_sfo VERSION Utf8 8 "01.00"
+              FILES=(eboot.bin sce_sys/param.sfo sce_sys/icon0.png sce_module/libc.prx sce_module/libSceFios2.prx)
+              [ ! -f sce_sys/about/right.sprx ] || FILES+=(sce_sys/about/right.sprx)
+              "/oo/bin/linux/create-gp4" -out pkg.gp4 --content-id="$CONTENT_ID" --files "\${FILES[*]}"
+              "/oo/bin/linux/PkgTool.Core" pkg_build pkg.gp4 /out/pkg
+              PKG="$(find /out/pkg -maxdepth 1 -type f -name "*.pkg" -print -quit)"
+              test -n "$PKG"
+              "/oo/bin/linux/PkgTool.Core" pkg_validate "$PKG"
+              cp pkg.gp4 /out/pkg.gp4
+              cp "$SFO" /out/param.sfo
+              cp "$PKG" /out/
+              sha256sum "$PKG" /out/pkg.gp4 /out/param.sfo | tee /out/SHA256SUMS
+            '
+
+      - name: Upload storage probe package and source
+        uses: actions/upload-artifact@v4
+        with:
+          name: openorbis-storage-probe-pkg
+          path: |
+            \${{ runner.temp }}/storage-probe/*.pkg
+            \${{ runner.temp }}/storage-probe/pkg.gp4
+            \${{ runner.temp }}/storage-probe/param.sfo
+            \${{ runner.temp }}/storage-probe/SHA256SUMS
+            \${{ runner.temp }}/storage-probe/storage-probe-main.cpp
+          if-no-files-found: error
+          retention-days: 14
