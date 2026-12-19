@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <cstring>
+#include <exception>
 #include <map>
 #include <memory>
 #include <string>
@@ -24,7 +25,16 @@ void WritePS4StartupMarker(const char* phase) {
   // Keep the report path identical to the successful OpenOrbis storage probe.
   // Record syscall results instead of silently discarding failures.
   const int fd = ::open(kStartupReport, O_WRONLY | O_CREAT | O_APPEND, 0666);
-  if (fd < 0) return;
+  if (fd < 0) {
+    const int open_errno = errno;
+    char fallback[160];
+    const int n = std::snprintf(fallback, sizeof(fallback),
+        "[PS4 startup] report-open-failed phase=%s errno=%d\\n", phase, open_errno);
+    if (n > 0) (void)::write(STDERR_FILENO, fallback,
+                            static_cast<size_t>(n) < sizeof(fallback)
+                                ? static_cast<size_t>(n) : sizeof(fallback) - 1);
+    return;
+  }
 
   const size_t phase_size = std::strlen(phase);
   const ssize_t phase_written = ::write(fd, phase, phase_size);
@@ -51,12 +61,35 @@ void WritePS4StartupMarker(const char* phase) {
   }
 }
 
+void RecordTerminate() noexcept {
+  WritePS4StartupMarker("std-terminate-entered");
+  const auto exception = std::current_exception();
+  if (exception) {
+    try {
+      std::rethrow_exception(exception);
+    } catch (const std::exception& e) {
+      WritePS4StartupMarker("std-terminate-std-exception");
+      const char prefix[] = "[PS4 startup] terminate: ";
+      (void)::write(STDERR_FILENO, prefix, sizeof(prefix) - 1);
+      (void)::write(STDERR_FILENO, e.what(), std::strlen(e.what()));
+      (void)::write(STDERR_FILENO, "\\n", 1);
+    } catch (...) {
+      WritePS4StartupMarker("std-terminate-unknown-exception");
+    }
+  } else {
+    WritePS4StartupMarker("std-terminate-without-active-exception");
+  }
+  std::_Exit(134);
+}
+
 __attribute__((constructor(101))) void RecordBeforeMain() {
+  std::set_terminate(RecordTerminate);
   WritePS4StartupMarker("global-constructor-entered");
 }
 }  // namespace
 
 extern "C" int main(int argc, char** argv) {
+  std::set_terminate(RecordTerminate);
   WritePS4StartupMarker("main-entered");
   auto remaining = rex::cvar::Init(argc, argv);
   WritePS4StartupMarker("cvars-initialized");
