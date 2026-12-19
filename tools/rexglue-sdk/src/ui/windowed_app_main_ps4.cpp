@@ -29,7 +29,7 @@ void WritePS4StartupMarker(const char* phase) {
     const int open_errno = errno;
     char fallback[160];
     const int n = std::snprintf(fallback, sizeof(fallback),
-        "[PS4 startup] report-open-failed phase=%s errno=%d\\n", phase, open_errno);
+        "[PS4 startup] report-open-failed phase=%s errno=%d\n", phase, open_errno);
     if (n > 0) (void)::write(STDERR_FILENO, fallback,
                             static_cast<size_t>(n) < sizeof(fallback)
                                 ? static_cast<size_t>(n) : sizeof(fallback) - 1);
@@ -72,7 +72,7 @@ void RecordTerminate() noexcept {
       const char prefix[] = "[PS4 startup] terminate: ";
       (void)::write(STDERR_FILENO, prefix, sizeof(prefix) - 1);
       (void)::write(STDERR_FILENO, e.what(), std::strlen(e.what()));
-      (void)::write(STDERR_FILENO, "\\n", 1);
+      (void)::write(STDERR_FILENO, "\n", 1);
     } catch (...) {
       WritePS4StartupMarker("std-terminate-unknown-exception");
     }
