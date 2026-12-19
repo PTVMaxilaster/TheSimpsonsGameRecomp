@@ -14,6 +14,7 @@
 #include <charconv>
 #include <filesystem>
 #include <mutex>
+#include <exception>
 #include <unordered_map>
 #include <vector>
 
@@ -71,23 +72,32 @@ LogConfig g_config;
 
 std::filesystem::path NextSequentialLogPath(const std::filesystem::path& logs_dir,
                                             std::string_view app_name) {
-  std::filesystem::create_directories(logs_dir);
+  std::error_code ec;
+  std::filesystem::create_directories(logs_dir, ec);
+  if (ec)
+    return {};
 
   int max_seq = 0;
   std::string prefix = std::string(app_name) + "_";
-  std::error_code ec;
-  for (const auto& entry : std::filesystem::directory_iterator(logs_dir, ec)) {
-    if (!entry.is_regular_file())
-      continue;
-    auto stem = entry.path().stem().string();
+  std::filesystem::directory_iterator it(logs_dir, ec);
+  const std::filesystem::directory_iterator end;
+  while (!ec && it != end) {
+    std::error_code entry_ec;
+    const bool regular_file = it->is_regular_file(entry_ec);
+    if (!entry_ec && regular_file) {
+      auto stem = it->path().stem().string();
     if (stem.starts_with(prefix)) {
       auto num_str = stem.substr(prefix.size());
       int num = 0;
       auto [ptr, parse_ec] = std::from_chars(num_str.data(), num_str.data() + num_str.size(), num);
       if (parse_ec == std::errc() && ptr == num_str.data() + num_str.size())
         max_seq = std::max(max_seq, num);
+      }
     }
+    it.increment(ec);
   }
+  if (ec)
+    return {};
 
   return logs_dir / fmt::format("{}_{:03d}.log", app_name, max_seq + 1);
 }
@@ -197,16 +207,6 @@ void InitLogging(const LogConfig& config) {
   //     apps and does not conflict with the stdout console sink, so keep it.
   //   Non-Windows: drop the early stdout sink unconditionally so file-only
   //     configs don't leak to stdout and console configs don't duplicate.
-#if !REX_PLATFORM_WIN32
-  if (g_early_sink) {
-    for (auto& entry : g_registry) {
-      if (entry.logger)
-        std::erase(entry.logger->sinks(), g_early_sink);
-    }
-    g_early_sink.reset();
-  }
-#endif
-
   // Console sink (stdout, colored). Intended for console-subsystem processes.
   if (config.log_to_console) {
     auto sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
@@ -225,15 +225,33 @@ void InitLogging(const LogConfig& config) {
     resolved_path = NextSequentialLogPath(log_dir, config.app_name).string();
   }
   if (!resolved_path.empty()) {
-    auto sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
-        resolved_path, static_cast<size_t>(REXCVAR_GET(log_max_file_size_mb)) * 1024 * 1024,
-        static_cast<size_t>(REXCVAR_GET(log_max_files)), false);
-    sink->set_level(spdlog::level::trace);
-    sink->set_pattern(config.file_pattern);
-    g_file_sink = sink;
+    try {
+      auto sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
+          resolved_path, static_cast<size_t>(REXCVAR_GET(log_max_file_size_mb)) * 1024 * 1024,
+          static_cast<size_t>(REXCVAR_GET(log_max_files)), false);
+      sink->set_level(spdlog::level::trace);
+      sink->set_pattern(config.file_pattern);
+      g_file_sink = sink;
+    } catch (const std::exception&) {
+      // Keep the early stdout sink alive if persistent storage cannot host the
+      // rotating log. Startup diagnostics must remain available on Orbis.
+      g_file_sink.reset();
+    }
   }
 
   g_extra_sinks = config.extra_sinks;
+
+  // Persistent sinks have now been attempted. Only now remove the early sink;
+  // if file setup failed, it remains available as the emergency log channel.
+#if !REX_PLATFORM_WIN32
+  if (g_file_sink && g_early_sink) {
+    for (auto& entry : g_registry) {
+      if (entry.logger)
+        std::erase(entry.logger->sinks(), g_early_sink);
+    }
+    g_early_sink.reset();
+  }
+#endif
 
   // Rebuild all loggers with new sinks
   for (auto& entry : g_registry) {
